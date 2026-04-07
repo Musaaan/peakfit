@@ -1,7 +1,9 @@
 package com.musaan0129.peakfit.ui.features.map
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Looper
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -23,9 +25,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import com.google.android.gms.location.*
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.location.LocationComponentActivationOptions
+import org.maplibre.android.location.modes.CameraMode
+import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -38,22 +44,69 @@ import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.RasterSource
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun MapScreen(
     viewModel: MainViewModel,
     modifier: Modifier = Modifier,
-    onFinished: () -> Unit // Callback untuk navigasi ke riwayat
+    onFinished: () -> Unit
 ) {
     val mapUiState by viewModel.mapUiState.collectAsState()
-    val isTracking by viewModel.isTracking.collectAsState() // Pantau status tracking
+    val isTracking by viewModel.isTracking.collectAsState()
+
+    // 1. Ambil state real-time dari ViewModel
+    val userPath by viewModel.userPath.collectAsState()
+    val currentLocation by viewModel.currentLocation.collectAsState()
 
     val locationPermissionState = rememberPermissionState(Manifest.permission.ACCESS_FINE_LOCATION)
+    val context = LocalContext.current
+
+    // 2. Siapkan penangkap lokasi GPS dari Google Play Services
+    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
 
     LaunchedEffect(Unit) {
         if (!locationPermissionState.status.isGranted) {
             locationPermissionState.launchPermissionRequest()
+        }
+    }
+
+    // 3. Logika untuk mengaktifkan dan mematikan GPS secara dinamis
+    DisposableEffect(isTracking) {
+        var locationCallback: LocationCallback? = null
+
+        if (isTracking && locationPermissionState.status.isGranted) {
+            // Konfigurasi GPS: Update setiap 3 detik atau jika bergeser 2 meter
+            val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000L)
+                .setMinUpdateDistanceMeters(2f)
+                .build()
+
+            locationCallback = object : LocationCallback() {
+                override fun onLocationResult(result: LocationResult) {
+                    for (location in result.locations) {
+                        // Kirim koordinat baru ke ViewModel
+                        viewModel.updateLocation(location.latitude, location.longitude)
+                    }
+                }
+            }
+
+            try {
+                fusedLocationClient.requestLocationUpdates(
+                    locationRequest,
+                    locationCallback,
+                    Looper.getMainLooper()
+                )
+            } catch (e: SecurityException) {
+                Log.e("MapScreen", "Gagal mendapat lokasi: ${e.message}")
+            }
+        }
+
+        onDispose {
+            locationCallback?.let {
+                fusedLocationClient.removeLocationUpdates(it)
+            }
         }
     }
 
@@ -64,26 +117,24 @@ fun MapScreen(
             }
         }
         is MapUiState.Ready -> {
-            // Gunakan Box agar tombol bisa mengambang (overlay) di atas peta
             Box(modifier = Modifier.fillMaxSize()) {
-
-                // 1. Tampilkan Peta
+                // Tampilkan Peta dengan data jejak dinamis
                 MapLibreScreen(
                     mbtilesPath = state.path,
                     targetLat = state.lat,
                     targetLon = state.lon,
-                    geoJsonFileName = "${state.name}.geojson"
+                    geoJsonFileName = "${state.name}.geojson",
+                    userPath = userPath,
+                    hasLocationPermission = locationPermissionState.status.isGranted
                 )
 
-                // 2. Overlay UI: Indikator & Tombol di bagian bawah layar
+                // Overlay UI Bawah
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 24.dp, vertical = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-
-                    // Indikator Tracking Aktif
                     if (isTracking) {
                         Box(
                             modifier = Modifier
@@ -101,29 +152,24 @@ fun MapScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 
-                    // Tombol Aksi (Mulai / Berhenti)
                     if (!isTracking) {
                         Button(
                             onClick = { viewModel.startTracking() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp),
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
                             shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)) // Hijau
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
                         ) {
                             Text("MULAI PENDAKIAN", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     } else {
                         Button(
                             onClick = {
-                                viewModel.stopTracking() // Simpan data ke Firebase
-                                onFinished() // Lanjut Navigasi ke ListAdventureScreen
+                                viewModel.stopTracking()
+                                onFinished()
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp),
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
                             shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)) // Merah
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
                         ) {
                             Text("SELESAIKAN PENDAKIAN", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                         }
@@ -140,12 +186,15 @@ fun MapScreen(
     }
 }
 
+@SuppressLint("MissingPermission")
 @Composable
 fun MapLibreScreen(
     mbtilesPath: String,
     targetLat: Double,
     targetLon: Double,
-    geoJsonFileName: String
+    geoJsonFileName: String,
+    userPath: List<LatLng>,
+    hasLocationPermission: Boolean
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -170,11 +219,16 @@ fun MapLibreScreen(
         }
     }
 
-    LaunchedEffect(targetLat, targetLon) {
-        mapLibreMap?.cameraPosition = CameraPosition.Builder()
-            .target(LatLng(targetLat, targetLon))
-            .zoom(14.0)
-            .build()
+    // Mengupdate garis jejak secara dinamis saat userPath bertambah
+    LaunchedEffect(userPath, mapLibreMap) {
+        mapLibreMap?.style?.let { style ->
+            val source = style.getSourceAs<GeoJsonSource>("source-user-trail")
+            if (source != null && userPath.size >= 2) { // Butuh minimal 2 titik untuk membuat garis
+                val points = userPath.map { Point.fromLngLat(it.longitude, it.latitude) }
+                val lineString = LineString.fromLngLats(points)
+                source.setGeoJson(lineString)
+            }
+        }
     }
 
     AndroidView(
@@ -190,76 +244,68 @@ fun MapLibreScreen(
                         .zoom(14.0)
                         .build()
 
-                    setupMapStyle(ctx, map, mbtilesPath, geoJsonFileName)
+                    setupMapStyle(ctx, map, mbtilesPath, geoJsonFileName, hasLocationPermission)
                 }
-            }
-        },
-        update = { view ->
-            view.getMapAsync { map ->
-                setupMapStyle(context, map, mbtilesPath, geoJsonFileName)
             }
         }
     )
 }
 
-private fun setupMapStyle(context: Context, map: MapLibreMap, mbtilesPath: String, geoJsonName: String) {
+@SuppressLint("MissingPermission")
+private fun setupMapStyle(
+    context: Context,
+    map: MapLibreMap,
+    mbtilesPath: String,
+    geoJsonName: String,
+    hasLocationPermission: Boolean
+) {
     val mbtilesUri = "mbtiles:///$mbtilesPath"
     val geoJsonData = loadGeoJsonFromAsset(context, geoJsonName)
 
     map.setStyle(Style.Builder()) { style ->
         try {
+            // Layer MBTiles
             val rasterSource = RasterSource("source-mbtiles", mbtilesUri, 256)
             style.addSource(rasterSource)
-            val rasterLayer = RasterLayer("layer-mbtiles", "source-mbtiles")
-            style.addLayer(rasterLayer)
+            style.addLayer(RasterLayer("layer-mbtiles", "source-mbtiles"))
 
+            // Layer Rute Statis
             if (geoJsonData != null) {
                 val geoJsonSource = GeoJsonSource("source-geojson", geoJsonData)
                 style.addSource(geoJsonSource)
 
-                val lineLayer = LineLayer("layer-jalur", "source-geojson")
-                lineLayer.setProperties(
-                    PropertyFactory.lineColor(android.graphics.Color.RED),
-                    PropertyFactory.lineWidth(6f),
-                    PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
-                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                val lineLayer = LineLayer("layer-jalur", "source-geojson").withProperties(
+                    PropertyFactory.lineColor(android.graphics.Color.parseColor("#4CAF50")),
+                    PropertyFactory.lineWidth(4f),
+                    PropertyFactory.lineDasharray(arrayOf(2f, 2f))
                 )
                 lineLayer.setFilter(Expression.eq(Expression.get("type"), "rute"))
                 style.addLayer(lineLayer)
-
-                val circleLayer = CircleLayer("layer-titik", "source-geojson")
-                circleLayer.setProperties(
-                    PropertyFactory.circleRadius(10f),
-                    PropertyFactory.circleColor(
-                        Expression.match(
-                            Expression.get("type"),
-                            Expression.literal("basecamp"), Expression.color(android.graphics.Color.BLUE),
-                            Expression.literal("puncak"), Expression.color(android.graphics.Color.MAGENTA),
-                            Expression.literal("pos"), Expression.color(android.graphics.Color.YELLOW),
-                            Expression.color(android.graphics.Color.WHITE)
-                        )
-                    ),
-                    PropertyFactory.circleStrokeWidth(3f),
-                    PropertyFactory.circleStrokeColor(android.graphics.Color.BLACK)
-                )
-                circleLayer.setFilter(Expression.neq(Expression.get("type"), "rute"))
-                style.addLayer(circleLayer)
-
-                val labelLayer = SymbolLayer("layer-label", "source-geojson")
-                labelLayer.setProperties(
-                    PropertyFactory.textField(Expression.get("name")),
-                    PropertyFactory.textSize(14f),
-                    PropertyFactory.textColor(android.graphics.Color.BLACK),
-                    PropertyFactory.textHaloColor(android.graphics.Color.WHITE),
-                    PropertyFactory.textHaloWidth(2f),
-                    PropertyFactory.textOffset(arrayOf(0f, 2f)),
-                    PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP)
-                )
-                labelLayer.setFilter(Expression.neq(Expression.get("type"), "rute"))
-                style.addLayer(labelLayer)
-
             }
+
+            // Layer Jejak Pengguna (Dinamis)
+            style.addSource(GeoJsonSource("source-user-trail"))
+            val userTrailLayer = LineLayer("layer-user-trail", "source-user-trail").withProperties(
+                PropertyFactory.lineColor(android.graphics.Color.BLUE),
+                PropertyFactory.lineWidth(5f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+            )
+            style.addLayer(userTrailLayer)
+
+            // Aktifkan Marker Pengguna
+            if (hasLocationPermission) {
+                val locationComponent = map.locationComponent
+                val locationComponentOptions = LocationComponentActivationOptions
+                    .builder(context, style)
+                    .build()
+
+                locationComponent.activateLocationComponent(locationComponentOptions)
+                locationComponent.isLocationComponentEnabled = true
+                locationComponent.cameraMode = CameraMode.TRACKING
+                locationComponent.renderMode = RenderMode.COMPASS
+            }
+
         } catch (e: Exception) {
             Log.e("MapDebug", "Kesalahan render: ${e.message}")
         }

@@ -81,6 +81,7 @@ dependencies {
     implementation("com.google.firebase:firebase-storage")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
+    implementation("com.google.android.gms:play-services-location:21.2.0")
 
     implementation(libs.androidx.runtime)
     implementation(libs.androidx.lifecycle.runtime.compose)
