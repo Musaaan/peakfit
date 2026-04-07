@@ -1,4 +1,4 @@
-package com.musaan0129.peakfit.ui.features.gohike // Sesuaikan dengan package Anda
+package com.musaan0129.peakfit.data.model
 
 import kotlin.math.cos
 import kotlin.math.ln

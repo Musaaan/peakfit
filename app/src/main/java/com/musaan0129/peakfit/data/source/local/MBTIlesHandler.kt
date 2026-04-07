@@ -1,4 +1,4 @@
-package com.musaan0129.peakfit.ui.features.map
+package com.musaan0129.peakfit.data.source.local
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase

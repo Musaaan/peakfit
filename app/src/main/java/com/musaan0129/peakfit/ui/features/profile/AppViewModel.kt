@@ -1,4 +1,4 @@
-package com.musaan0129.peakfit.ui.screen.app
+package com.musaan0129.peakfit.ui.features.profile
 
 import android.os.Build
 import androidx.annotation.RequiresApi

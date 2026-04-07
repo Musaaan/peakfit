@@ -17,31 +17,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.musaan0129.peakfit.data.model.Adventure
+import com.musaan0129.peakfit.data.model.AdventureType
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListAdventureItem(
     adventure: Adventure,
+    surfaceColor: Color,
+    textColor: Color,
     onClick: () -> Unit = {}
 ) {
     val indonesiaLocale = Locale.forLanguageTag("id-ID")
 
+    // Penyesuaian warna ikon agar lebih kontras di dark mode
     val (icon, color, label) = when (adventure.type) {
         AdventureType.CAMPING -> Triple(
             Icons.Default.Home,
-            Color(0xFFD32F2F),
+            Color(0xFFEF5350), // Merah yang lebih soft untuk dark mode
             "Camping"
         )
         AdventureType.TEKTOK -> Triple(
             Icons.Default.Timer,
-            Color(0xFFF57C00),
+            CoralOrange, // Menggunakan warna kustom kita
             "Tek-tok"
         )
         else -> Triple(
             Icons.Default.Terrain,
-            Color(0xFF388E3C),
+            EmeraldHighlight, // Menggunakan warna kustom kita
             "Hiking"
         )
     }
@@ -52,48 +58,50 @@ fun ListAdventureItem(
     } catch (_: Exception) { "-" }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp), // Radius lebih besar (Bento style)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), // Hilangkan shadow bawaan
+        colors = CardDefaults.cardColors(containerColor = surfaceColor), // Gunakan Glassmorphism
         onClick = onClick
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Ikon Kiri
             Box(
                 modifier = Modifier
                     .size(50.dp)
                     .clip(CircleShape)
-                    .background(color.copy(alpha = 0.1f)),
+                    .background(color.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
                     tint = color,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
             Spacer(modifier = Modifier.width(16.dp))
 
+            // Info Tengah
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = adventure.mountainName,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = textColor // Adaptif terhadap mode gelap/terang
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(color.copy(alpha = 0.2f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(color.copy(alpha = 0.1f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = label,
@@ -103,7 +111,7 @@ fun ListAdventureItem(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
                     text = dateString,
@@ -112,16 +120,17 @@ fun ListAdventureItem(
                 )
             }
 
+            // Info Kanan (Gain)
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "+${String.format(indonesiaLocale, "%.0f", adventure.elevationGain.toDouble())}m",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF2E7D32)
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = EmeraldHighlight // Mengganti hijau gelap menjadi Emerald agar terlihat di Dark Mode
                 )
                 Text(
                     text = "Gain",
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = Color.Gray
                 )
             }

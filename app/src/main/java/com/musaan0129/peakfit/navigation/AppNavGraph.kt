@@ -60,7 +60,6 @@ fun AppNavGraph(
 
             MapScreen(
                 viewModel = mainViewModel,
-                adventureViewModel = adventureViewModel,
                 onFinished = {
                     navController.navigate(NavRoutes.ListAdventure.route) {
                         popUpTo(NavRoutes.GoHike.route) {

@@ -75,6 +75,9 @@ dependencies {
     implementation(libs.google.gms.location)
     implementation(libs.accompanist.permissions)
 
+    implementation("org.maplibre.gl:android-sdk:13.0.2")
+    implementation("com.google.accompanist:accompanist-permissions:0.33.2-alpha")
+
     implementation("com.google.firebase:firebase-storage")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 

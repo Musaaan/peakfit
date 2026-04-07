@@ -1,8 +1,8 @@
-package com.musaan0129.peakfit.ui.features.gohike // Sesuaikan package
+package com.musaan0129.peakfit.data.model // Sesuaikan package
 
 import com.google.firebase.firestore.PropertyName
 
-data class MountainData(
+data class Mountain(
     var id: String = "",
 
     val name: String = "",

@@ -1,72 +1,44 @@
 package com.musaan0129.peakfit.ui.features.calories
 
+import android.app.Application
 import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import android.content.SharedPreferences
+import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
-class StepCounterViewModel : ViewModel(), SensorEventListener {
+// Ganti jadi AndroidViewModel agar bisa mengakses context/SharedPreferences
+class StepCounterViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val _steps = MutableStateFlow(0)
+    private val prefs: SharedPreferences = application.getSharedPreferences("steps_pref", Context.MODE_PRIVATE)
+
+    private val _steps = MutableStateFlow(prefs.getInt("steps_today", 0))
     val steps = _steps.asStateFlow()
 
-    private val _calories = MutableStateFlow(0)
+    private val _calories = MutableStateFlow(calculateCalories(_steps.value))
     val calories = _calories.asStateFlow()
 
-    private var sensorManager: SensorManager? = null
-
-    private val _isTracking = MutableStateFlow(false)
-    val isTracking = _isTracking.asStateFlow()
-
-
-
-
-    fun startTracking(context: Context) {
-        if (_isTracking.value) return // sudah tracking, jangan ulang
-        _isTracking.value = true
-
-        sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val stepSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
-
-        if (stepSensor != null) {
-            sensorManager?.registerListener(this, stepSensor, SensorManager.SENSOR_DELAY_UI)
-        } else {
-            println("❌ Sensor TYPE_STEP_DETECTOR tidak tersedia.")
+    // Listener ini akan otomatis memperbarui UI saat Foreground Service menambah langkah
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, key ->
+        if (key == "steps_today") {
+            val currentSteps = sharedPreferences.getInt(key, 0)
+            _steps.value = currentSteps
+            _calories.value = calculateCalories(currentSteps)
         }
     }
 
-    fun stopTracking() {
-        _isTracking.value = false
-        sensorManager?.unregisterListener(this)
-    }
-
-
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-
-    override fun onSensorChanged(event: SensorEvent?) {
-        if (event?.sensor?.type == Sensor.TYPE_STEP_DETECTOR) {
-            val currentSteps = _steps.value + 1
-            viewModelScope.launch {
-                _steps.emit(currentSteps)
-                _calories.emit(calculateCalories(currentSteps))
-            }
-        }
+    init {
+        // Mulai pantau perubahan data dari Service
+        prefs.registerOnSharedPreferenceChangeListener(prefListener)
     }
 
     private fun calculateCalories(steps: Int): Int {
-        return (steps * 0.04).toInt()
+        return (steps * 0.04).toInt() // 1 langkah = ~0.04 kalori terbakar
     }
 
     override fun onCleared() {
         super.onCleared()
-        stopTracking()
+        // Jangan lupa dilepas agar tidak memory leak
+        prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
     }
-
-
 }

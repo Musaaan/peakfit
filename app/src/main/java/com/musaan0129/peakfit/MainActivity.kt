@@ -9,9 +9,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.musaan0129.peakfit.ui.WelcomeScreen
+import com.musaan0129.peakfit.ui.features.auth.WelcomeScreen
 import com.musaan0129.peakfit.ui.components.PeakFitAppBar
-import com.musaan0129.peakfit.ui.screen.app.AppViewModel
+import com.musaan0129.peakfit.ui.features.profile.AppViewModel
 import com.musaan0129.peakfit.ui.theme.PeakFitTheme
 
 class MainActivity : ComponentActivity() {

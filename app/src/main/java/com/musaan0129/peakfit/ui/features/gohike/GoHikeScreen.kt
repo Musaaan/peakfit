@@ -1,6 +1,9 @@
 package com.musaan0129.peakfit.ui.features.gohike
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,14 +34,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.musaan0129.peakfit.R
 import com.musaan0129.peakfit.ui.theme.PeakFitTheme
 
 @Composable
@@ -46,16 +54,32 @@ fun GoHikeScreen(
     modifier: Modifier = Modifier,
     onNewAdventureClicked: () -> Unit
 ) {
-    val forestDark = Color(0xFF4CAF50)
-    Color(0xFF2E5B48)
-    val accentGreen = Color(0xFF4CAF50)
+    // 1. Adaptabilitas Mode Pengguna
+    val isDark = isSystemInDarkTheme()
+
+    // Sistem Warna Background
+    val bgTop = if (isDark) Color(0xFF1B3B2A) else Color(0xFFC8E6C9) // Deep moss green vs Light green
+    val bgBottom = if (isDark) Color(0xFF121212) else Color(0xFFF5F5F5)
+
+    // Warna Teks
+    val textColorPrimary = if (isDark) Color.White else Color(0xFF1A1A1A)
+    val textColorSecondary = if (isDark) Color.White.copy(alpha = 0.7f) else Color.DarkGray
+
+    // Efek Glassmorphism untuk Card
+    val cardBgColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.6f)
+    val cardBorder = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.1f) else Color.White)
+
+    // --- PERUBAHAN WARNA AKSEN KE HIJAU ---
+    // Hijau terang untuk dark mode agar pop-out, hijau gelap untuk light mode agar tidak menyatu dengan background
+    val accentGreen = if (isDark) Color(0xFF4CAF50) else Color(0xFF2E7D32)
+    val iconColor = if (isDark) Color.White else Color(0xFF2E5B48)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
                 brush = Brush.verticalGradient(
-                    colors = listOf(forestDark, Color.Black)
+                    colors = listOf(bgTop, bgBottom)
                 )
             )
     ) {
@@ -63,75 +87,97 @@ fun GoHikeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(24.dp),
-            horizontalAlignment = Alignment.Start
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+
+            // --- HEADER ---
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = "Hi, Pendaki!",
-                        color = Color.White.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.labelLarge
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.drawable.logo_removebg_preview),
+                        contentDescription = "Logo PeakFit",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
                     )
-                    Text(
-                        text = "Siap Berpetualang?",
-                        color = Color.White,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text(
+                            text = "Hi, Pendaki!",
+                            color = textColorSecondary,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(
+                            text = "Siap Berpetualang?",
+                            color = textColorPrimary,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
                 }
                 IconButton(
                     onClick = { /* TODO: Open Notif */ },
-                    modifier = Modifier
-                        .background(Color.White.copy(alpha = 0.1f), CircleShape)
+                    modifier = Modifier.background(cardBgColor, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Notifications,
                         contentDescription = "Notifikasi",
-                        tint = Color.White
+                        tint = textColorPrimary
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
 
+            // --- KARTU MOTIVASI ---
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.05f)),
-                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = cardBgColor),
+                shape = RoundedCornerShape(24.dp),
+                border = cardBorder,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Terrain,
                         contentDescription = null,
-                        tint = accentGreen,
-                        modifier = Modifier.size(40.dp)
+                        tint = accentGreen, // Ikon gunung menggunakan warna hijau aksen
+                        modifier = Modifier.size(48.dp)
                     )
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "\"Mending naik gunung bersama orang tua, daripada naik jabatan karena orang tua. \"",
-                        color = Color.White.copy(alpha = 0.9f),
+                        text = "\"Mending naik gunung bersama orang tua, daripada naik jabatan karena orang tua.\"",
+                        color = textColorPrimary.copy(alpha = 0.9f),
                         fontStyle = FontStyle.Italic,
-                        style = MaterialTheme.typography.bodyMedium,
-                        lineHeight = 20.sp
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 24.sp
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
+            // --- RINGKASAN AKTIVITAS ---
             Text(
                 text = "Ringkasan Aktivitas",
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 12.dp)
+                color = textColorPrimary,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp)
             )
 
+            // --- BENTO GRID STATISTIK ---
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -140,32 +186,41 @@ fun GoHikeScreen(
                     icon = Icons.AutoMirrored.Filled.DirectionsWalk,
                     label = "Total Jarak",
                     value = "0 km",
+                    bgColor = cardBgColor,
+                    borderColor = cardBorder,
+                    iconTint = iconColor,
+                    textColor = textColorPrimary,
                     modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
                 StatCard(
                     icon = Icons.Default.Timer,
                     label = "Durasi",
                     value = "0 Jam",
+                    bgColor = cardBgColor,
+                    borderColor = cardBorder,
+                    iconTint = iconColor,
+                    textColor = textColorPrimary,
                     modifier = Modifier.weight(1f)
                 )
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
+            // --- TOMBOL UTAMA ---
             Button(
                 onClick = onNewAdventureClicked,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(60.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = accentGreen,
+                    containerColor = accentGreen, // Background menggunakan hijau aksen
                     contentColor = Color.White
                 ),
-                shape = RoundedCornerShape(16.dp),
-                elevation = ButtonDefaults.buttonElevation(8.dp)
+                shape = CircleShape,
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp, pressedElevation = 4.dp)
             ) {
-                Icon(Icons.Default.Add, contentDescription = null)
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "Mulai Petualangan Baru",
@@ -184,34 +239,40 @@ fun StatCard(
     icon: ImageVector,
     label: String,
     value: String,
+    bgColor: Color,
+    borderColor: BorderStroke,
+    iconTint: Color,
+    textColor: Color,
     modifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.1f)),
-        shape = RoundedCornerShape(16.dp)
+        colors = CardDefaults.cardColors(containerColor = bgColor),
+        shape = RoundedCornerShape(20.dp),
+        border = borderColor
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(20.dp),
             horizontalAlignment = Alignment.Start
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFF81C784), // Hijau muda
-                modifier = Modifier.size(24.dp)
+                tint = iconTint,
+                modifier = Modifier.size(32.dp)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = value,
-                color = Color.White,
+                color = textColor,
                 fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
+                fontSize = 24.sp
             )
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = label,
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = 12.sp
+                color = textColor.copy(alpha = 0.6f),
+                fontSize = 14.sp
             )
         }
     }

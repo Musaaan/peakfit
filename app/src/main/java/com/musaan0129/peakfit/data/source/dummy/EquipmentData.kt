@@ -1,4 +1,7 @@
-package com.musaan0129.peakfit.ui.features.equipment
+package com.musaan0129.peakfit.data.source.dummy
+
+import com.musaan0129.peakfit.data.model.EquipmentItem
+
 val campingEquipmentList = listOf(
     EquipmentItem("1", "Tenda Dome & Frame", true),
     EquipmentItem("2", "Sleeping Bag", true),

@@ -1,4 +1,4 @@
-package com.musaan0129.peakfit.ui.features.equipment
+package com.musaan0129.peakfit.data.model
 
 data class EquipmentItem(
     val id: String,

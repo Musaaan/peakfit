@@ -1,4 +1,4 @@
-package com.musaan0129.peakfit.ui.features.listadventure
+package com.musaan0129.peakfit.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.musaan0129.peakfit.data.model.Adventure
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

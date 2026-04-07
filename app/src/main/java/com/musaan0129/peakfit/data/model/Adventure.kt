@@ -1,4 +1,4 @@
-package com.musaan0129.peakfit.ui.features.listadventure
+package com.musaan0129.peakfit.data.model
 
 data class Adventure(
     val id: String = "",

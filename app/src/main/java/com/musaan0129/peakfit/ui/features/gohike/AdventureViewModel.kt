@@ -10,9 +10,9 @@ import androidx.lifecycle.ViewModel
 import com.google.android.gms.location.LocationCallback
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.musaan0129.peakfit.ui.features.equipment.EquipmentItem
-import com.musaan0129.peakfit.ui.features.equipment.campingEquipmentList
-import com.musaan0129.peakfit.ui.features.equipment.tektokEquipmentList
+import com.musaan0129.peakfit.data.model.EquipmentItem
+import com.musaan0129.peakfit.data.source.dummy.campingEquipmentList
+import com.musaan0129.peakfit.data.source.dummy.tektokEquipmentList
 import com.musaan0129.peakfit.util.LocationUtils
 
 class AdventureViewModel : ViewModel() {

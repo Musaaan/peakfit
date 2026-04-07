@@ -1,4 +1,4 @@
-package com.musaan0129.peakfit.ui
+package com.musaan0129.peakfit.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row

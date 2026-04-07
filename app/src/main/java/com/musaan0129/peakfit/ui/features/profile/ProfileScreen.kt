@@ -278,11 +278,7 @@ fun DetailItem(icon: ImageVector, title: String, value: String) {
 }
 
 
-class AppViewModel : androidx.lifecycle.ViewModel() {
-    val userStats = kotlinx.coroutines.flow.MutableStateFlow(
-        mapOf("totalDistance" to 12.5, "totalHikes" to 5, "tier" to "Expert")
-    )
-}
+
 
 @Preview(showBackground = true, name = "Profile Screen Preview")
 @Composable
