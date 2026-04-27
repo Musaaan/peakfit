@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Height
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -34,7 +36,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,8 +48,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.musaan0129.peakfit.data.model.Adventure
+import com.musaan0129.peakfit.ui.features.share.ShareAdventureDialog // Pastikan import dialog share
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -56,6 +63,9 @@ fun AdventureDetailSheet(
     onDismiss: () -> Unit
 ) {
     val scrollState = rememberScrollState()
+
+    // State untuk memunculkan Dialog Share
+    var showShareDialog by remember { mutableStateOf(false) }
 
     val formattedDate = remember(adventure.timestamp) {
         val sdf = SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.getDefault())
@@ -154,7 +164,7 @@ fun AdventureDetailSheet(
                     StatBox(
                         icon = Icons.AutoMirrored.Filled.DirectionsWalk,
                         label = "Jarak",
-                        value = "${String.format("%.1f", adventure.distanceMeters / 1000)} km",
+                        value = "${String.format("%.1f", adventure.distanceMeters.toDouble() / 1000.0)} km",
                         modifier = Modifier.weight(1f)
                     )
                     StatBox(
@@ -193,20 +203,36 @@ fun AdventureDetailSheet(
 
             Spacer(modifier = Modifier.height(32.dp))
 
+            // --- TOMBOL BERUBAH MENJADI SHARE ---
             Button(
-                onClick = onDismiss,
+                onClick = { showShareDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
-                    .height(50.dp),
+                    .height(56.dp), // Sedikit lebih tinggi agar nyaman ditekan
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    containerColor = Color(0xFFFF6D3B), // CoralOrange agar selaras dengan tema aplikasi
+                    contentColor = Color.White
                 )
             ) {
-                Text("Tutup")
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = "Bagikan",
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Bagikan Pencapaian", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
+    }
+
+    // --- MEMUNCULKAN DIALOG SHARE JIKA DITEKAN ---
+    if (showShareDialog) {
+        ShareAdventureDialog(
+            adventure = adventure,
+            onDismiss = { showShareDialog = false }
+        )
     }
 }
 

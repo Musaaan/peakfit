@@ -50,7 +50,6 @@ fun ListAdventureScreen(
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             if (adventures.isEmpty()) {
-                // Tampilan Empty State yang lebih di tengah
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Center,
