@@ -46,6 +46,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import org.maplibre.android.style.sources.TileSet
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
@@ -264,26 +265,61 @@ private fun setupMapStyle(
 
     map.setStyle(Style.Builder()) { style ->
         try {
-            // Layer MBTiles
-            val rasterSource = RasterSource("source-mbtiles", mbtilesUri, 256)
-            style.addSource(rasterSource)
-            style.addLayer(RasterLayer("layer-mbtiles", "source-mbtiles"))
+            // ==========================================
+            // 1. PETA ONLINE (Lapisan Paling Bawah)
+            // ==========================================
+            // Menggunakan OpenStreetMap (OSM) gratis untuk navigasi jalan raya ke Basecamp
+            val osmTileSet = TileSet("2.1.0", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+            val osmSource = RasterSource("source-osm-online", osmTileSet, 256)
+            style.addSource(osmSource)
+            style.addLayer(RasterLayer("layer-osm-online", "source-osm-online"))
 
-            // Layer Rute Statis
+            // ==========================================
+            // 2. PETA OFFLINE (Ditumpuk di atas Peta Online)
+            // ==========================================
+            val rasterSourceOffline = RasterSource("source-mbtiles-offline", mbtilesUri, 256)
+            style.addSource(rasterSourceOffline)
+            // addLayerAbove memastikan MBTiles tidak tertutup peta online
+            style.addLayerAbove(RasterLayer("layer-mbtiles-offline", "source-mbtiles-offline"), "layer-osm-online")
+
+            // ==========================================
+            // 3. LAYER RUTE STATIS (GEOJSON)
+            // ==========================================
             if (geoJsonData != null) {
                 val geoJsonSource = GeoJsonSource("source-geojson", geoJsonData)
                 style.addSource(geoJsonSource)
 
+                // Garis Rute Pendakian
                 val lineLayer = LineLayer("layer-jalur", "source-geojson").withProperties(
                     PropertyFactory.lineColor(android.graphics.Color.parseColor("#4CAF50")),
                     PropertyFactory.lineWidth(4f),
                     PropertyFactory.lineDasharray(arrayOf(2f, 2f))
                 )
                 lineLayer.setFilter(Expression.eq(Expression.get("type"), "rute"))
-                style.addLayer(lineLayer)
+                style.addLayerAbove(lineLayer, "layer-mbtiles-offline")
+
+                // Titik Marker (Pos/Basecamp/Puncak)
+                val circleLayer = CircleLayer("layer-titik", "source-geojson").withProperties(
+                    PropertyFactory.circleRadius(8f),
+                    PropertyFactory.circleColor(
+                        Expression.match(
+                            Expression.get("type"),
+                            Expression.literal("basecamp"), Expression.color(android.graphics.Color.BLUE),
+                            Expression.literal("puncak"), Expression.color(android.graphics.Color.MAGENTA),
+                            Expression.literal("pos"), Expression.color(android.graphics.Color.YELLOW),
+                            Expression.color(android.graphics.Color.WHITE)
+                        )
+                    ),
+                    PropertyFactory.circleStrokeWidth(2f),
+                    PropertyFactory.circleStrokeColor(android.graphics.Color.BLACK)
+                )
+                circleLayer.setFilter(Expression.neq(Expression.get("type"), "rute"))
+                style.addLayerAbove(circleLayer, "layer-jalur")
             }
 
-            // Layer Jejak Pengguna (Dinamis)
+            // ==========================================
+            // 4. LAYER JEJAK PENGGUNA (TRACKING)
+            // ==========================================
             style.addSource(GeoJsonSource("source-user-trail"))
             val userTrailLayer = LineLayer("layer-user-trail", "source-user-trail").withProperties(
                 PropertyFactory.lineColor(android.graphics.Color.BLUE),
@@ -293,18 +329,22 @@ private fun setupMapStyle(
             )
             style.addLayer(userTrailLayer)
 
-            // Aktifkan Marker Pengguna
+            // ==========================================
+            // 5. MARKER GPS PENGGUNA & KOMPAS
+            // ==========================================
             if (hasLocationPermission) {
                 val locationComponent = map.locationComponent
-                val locationComponentOptions = LocationComponentActivationOptions
+                val locationComponentOptions = org.maplibre.android.location.LocationComponentActivationOptions
                     .builder(context, style)
                     .build()
 
                 locationComponent.activateLocationComponent(locationComponentOptions)
                 locationComponent.isLocationComponentEnabled = true
-                locationComponent.cameraMode = CameraMode.TRACKING
-                locationComponent.renderMode = RenderMode.COMPASS
+                locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING
+                locationComponent.renderMode = org.maplibre.android.location.modes.RenderMode.COMPASS
             }
+
+            Log.d("MapDebug", "Hybrid Map (Online + Offline) Berhasil Di-render!")
 
         } catch (e: Exception) {
             Log.e("MapDebug", "Kesalahan render: ${e.message}")
