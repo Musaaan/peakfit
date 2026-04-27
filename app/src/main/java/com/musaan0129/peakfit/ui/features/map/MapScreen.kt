@@ -5,7 +5,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Looper
 import android.util.Log
+import android.widget.Toast // Tambahan Import
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures // Tambahan Import
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -14,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput // Tambahan Import
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,9 +47,9 @@ import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.RasterSource
+import org.maplibre.android.style.sources.TileSet
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
-import org.maplibre.android.style.sources.TileSet
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
@@ -58,14 +61,15 @@ fun MapScreen(
     val mapUiState by viewModel.mapUiState.collectAsState()
     val isTracking by viewModel.isTracking.collectAsState()
 
-    // 1. Ambil state real-time dari ViewModel
+    // State lokal untuk mengatur Jeda
+    var isPaused by remember { mutableStateOf(false) }
+
     val userPath by viewModel.userPath.collectAsState()
     val currentLocation by viewModel.currentLocation.collectAsState()
 
     val locationPermissionState = rememberPermissionState(Manifest.permission.ACCESS_FINE_LOCATION)
     val context = LocalContext.current
 
-    // 2. Siapkan penangkap lokasi GPS dari Google Play Services
     val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
 
     LaunchedEffect(Unit) {
@@ -74,12 +78,13 @@ fun MapScreen(
         }
     }
 
-    // 3. Logika untuk mengaktifkan dan mematikan GPS secara dinamis
-    DisposableEffect(isTracking) {
+    // 1. KUNCI PERUBAHAN: GPS hanya aktif jika isTracking TRUE dan isPaused FALSE
+    val isActivelyTracking = isTracking && !isPaused
+
+    DisposableEffect(isActivelyTracking) {
         var locationCallback: LocationCallback? = null
 
-        if (isTracking && locationPermissionState.status.isGranted) {
-            // Konfigurasi GPS: Update setiap 3 detik atau jika bergeser 2 meter
+        if (isActivelyTracking && locationPermissionState.status.isGranted) {
             val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000L)
                 .setMinUpdateDistanceMeters(2f)
                 .build()
@@ -87,7 +92,6 @@ fun MapScreen(
             locationCallback = object : LocationCallback() {
                 override fun onLocationResult(result: LocationResult) {
                     for (location in result.locations) {
-                        // Kirim koordinat baru ke ViewModel
                         viewModel.updateLocation(location.latitude, location.longitude)
                     }
                 }
@@ -119,7 +123,6 @@ fun MapScreen(
         }
         is MapUiState.Ready -> {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Tampilkan Peta dengan data jejak dinamis
                 MapLibreScreen(
                     mbtilesPath = state.path,
                     targetLat = state.lat,
@@ -136,15 +139,19 @@ fun MapScreen(
                         .padding(horizontal = 24.dp, vertical = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    // Indikator Status
                     if (isTracking) {
+                        val statusText = if (isPaused) "⏸️ Pendakian Dijeda" else "🔴 Merekam Jejak Pendakian..."
+                        val statusColor = if (isPaused) Color(0xFFFFA000) else Color.Black.copy(alpha = 0.6f)
+
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(Color.Black.copy(alpha = 0.6f))
+                                .background(statusColor)
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = "🔴 Merekam Jejak Pendakian...",
+                                text = statusText,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
@@ -153,26 +160,71 @@ fun MapScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 
+                    // 2. KUNCI PERUBAHAN: Logika 3 Tombol (Mulai, Jeda, Lanjut/Selesai)
                     if (!isTracking) {
+                        // KONDISI 1: Belum Mulai
                         Button(
-                            onClick = { viewModel.startTracking() },
+                            onClick = {
+                                viewModel.startTracking()
+                                isPaused = false
+                            },
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
                         ) {
                             Text("MULAI PENDAKIAN", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                         }
-                    } else {
+                    } else if (!isPaused) {
+                        // KONDISI 2: Sedang Tracking Berjalan
                         Button(
-                            onClick = {
-                                viewModel.stopTracking()
-                                onFinished()
-                            },
+                            onClick = { isPaused = true },
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                             shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA000)) // Warna Orange/Amber
                         ) {
-                            Text("SELESAIKAN PENDAKIAN", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("JEDA PENDAKIAN", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        }
+                    } else {
+                        // KONDISI 3: Sedang Dijeda (Muncul 2 Tombol)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Tombol Lanjutkan
+                            Button(
+                                onClick = { isPaused = false },
+                                modifier = Modifier.weight(1f).height(56.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
+                            ) {
+                                Text("LANJUTKAN", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+
+                            // Tombol Hold untuk Selesai
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(56.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFFD32F2F))
+                                    .pointerInput(Unit) {
+                                        detectTapGestures(
+                                            onLongPress = {
+                                                // Eksekusi jika ditekan lama
+                                                viewModel.stopTracking()
+                                                isPaused = false
+                                                onFinished()
+                                            },
+                                            onTap = {
+                                                // Beri tahu user jika hanya ditekan biasa
+                                                Toast.makeText(context, "Tahan tombol untuk menyelesaikan", Toast.LENGTH_SHORT).show()
+                                            }
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("TAHAN SELESAI", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                            }
                         }
                     }
                 }
@@ -187,6 +239,7 @@ fun MapScreen(
     }
 }
 
+// ... [Kode MapLibreScreen dan setupMapStyle di bawahnya TETAP SAMA seperti sebelumnya, tidak ada yang diubah] ...
 @SuppressLint("MissingPermission")
 @Composable
 fun MapLibreScreen(
@@ -220,11 +273,10 @@ fun MapLibreScreen(
         }
     }
 
-    // Mengupdate garis jejak secara dinamis saat userPath bertambah
     LaunchedEffect(userPath, mapLibreMap) {
         mapLibreMap?.style?.let { style ->
             val source = style.getSourceAs<GeoJsonSource>("source-user-trail")
-            if (source != null && userPath.size >= 2) { // Butuh minimal 2 titik untuk membuat garis
+            if (source != null && userPath.size >= 2) {
                 val points = userPath.map { Point.fromLngLat(it.longitude, it.latitude) }
                 val lineString = LineString.fromLngLats(points)
                 source.setGeoJson(lineString)
@@ -265,31 +317,19 @@ private fun setupMapStyle(
 
     map.setStyle(Style.Builder()) { style ->
         try {
-            // ==========================================
-            // 1. PETA ONLINE (Lapisan Paling Bawah)
-            // ==========================================
-            // Menggunakan OpenStreetMap (OSM) gratis untuk navigasi jalan raya ke Basecamp
             val osmTileSet = TileSet("2.1.0", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
             val osmSource = RasterSource("source-osm-online", osmTileSet, 256)
             style.addSource(osmSource)
             style.addLayer(RasterLayer("layer-osm-online", "source-osm-online"))
 
-            // ==========================================
-            // 2. PETA OFFLINE (Ditumpuk di atas Peta Online)
-            // ==========================================
             val rasterSourceOffline = RasterSource("source-mbtiles-offline", mbtilesUri, 256)
             style.addSource(rasterSourceOffline)
-            // addLayerAbove memastikan MBTiles tidak tertutup peta online
             style.addLayerAbove(RasterLayer("layer-mbtiles-offline", "source-mbtiles-offline"), "layer-osm-online")
 
-            // ==========================================
-            // 3. LAYER RUTE STATIS (GEOJSON)
-            // ==========================================
             if (geoJsonData != null) {
                 val geoJsonSource = GeoJsonSource("source-geojson", geoJsonData)
                 style.addSource(geoJsonSource)
 
-                // Garis Rute Pendakian
                 val lineLayer = LineLayer("layer-jalur", "source-geojson").withProperties(
                     PropertyFactory.lineColor(android.graphics.Color.parseColor("#4CAF50")),
                     PropertyFactory.lineWidth(4f),
@@ -298,7 +338,6 @@ private fun setupMapStyle(
                 lineLayer.setFilter(Expression.eq(Expression.get("type"), "rute"))
                 style.addLayerAbove(lineLayer, "layer-mbtiles-offline")
 
-                // Titik Marker (Pos/Basecamp/Puncak)
                 val circleLayer = CircleLayer("layer-titik", "source-geojson").withProperties(
                     PropertyFactory.circleRadius(8f),
                     PropertyFactory.circleColor(
@@ -317,9 +356,6 @@ private fun setupMapStyle(
                 style.addLayerAbove(circleLayer, "layer-jalur")
             }
 
-            // ==========================================
-            // 4. LAYER JEJAK PENGGUNA (TRACKING)
-            // ==========================================
             style.addSource(GeoJsonSource("source-user-trail"))
             val userTrailLayer = LineLayer("layer-user-trail", "source-user-trail").withProperties(
                 PropertyFactory.lineColor(android.graphics.Color.BLUE),
@@ -329,9 +365,6 @@ private fun setupMapStyle(
             )
             style.addLayer(userTrailLayer)
 
-            // ==========================================
-            // 5. MARKER GPS PENGGUNA & KOMPAS
-            // ==========================================
             if (hasLocationPermission) {
                 val locationComponent = map.locationComponent
                 val locationComponentOptions = org.maplibre.android.location.LocationComponentActivationOptions
@@ -343,8 +376,6 @@ private fun setupMapStyle(
                 locationComponent.cameraMode = org.maplibre.android.location.modes.CameraMode.TRACKING
                 locationComponent.renderMode = org.maplibre.android.location.modes.RenderMode.COMPASS
             }
-
-            Log.d("MapDebug", "Hybrid Map (Online + Offline) Berhasil Di-render!")
 
         } catch (e: Exception) {
             Log.e("MapDebug", "Kesalahan render: ${e.message}")
