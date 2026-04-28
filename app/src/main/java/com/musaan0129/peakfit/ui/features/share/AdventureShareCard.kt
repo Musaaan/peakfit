@@ -18,11 +18,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.ContentScale // Tambahan Import
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
 import com.musaan0129.peakfit.data.model.Adventure
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -54,14 +56,12 @@ fun ShareAdventureDialog(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            // KOTAK PREVIEW (Rasio 9:16 untuk IG Story / WA Status)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(9f / 16f)
                     .clip(RoundedCornerShape(16.dp))
                     .drawWithContent {
-                        // Merekam kanvas ini menjadi gambar
                         graphicsLayer.record {
                             this@drawWithContent.drawContent()
                         }
@@ -77,11 +77,10 @@ fun ShareAdventureDialog(
                 onClick = {
                     coroutineScope.launch {
                         val bitmap = graphicsLayer.toImageBitmap().asAndroidBitmap()
-                        // Panggil ShareHelper tanpa langsung onDismiss, agar proses Intent tidak terputus
                         ShareHelper.shareToWhatsApp(
-                            context, bitmap, adventure.mountainName, adventure.distanceMeters
+                            context, bitmap, adventure.mountainName, adventure.distanceMeters,
                         )
-                        onDismiss() // Tutup dialog setelah intent terpanggil
+                        onDismiss()
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -99,6 +98,7 @@ fun ShareAdventureDialog(
         }
     }
 }
+
 @Composable
 fun AdventureShareCard(adventure: Adventure) {
     val indonesiaLocale = Locale.forLanguageTag("id-ID")
@@ -113,15 +113,22 @@ fun AdventureShareCard(adventure: Adventure) {
             .fillMaxSize()
             .background(Color(0xFF1B3B2A)) // Warna dasar hijau gelap
     ) {
-        // Dekorasi Ikon Gunung Latar Belakang
-        Box(
-            modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(150.dp), tint = Color.White.copy(alpha = 0.1f))
+        if (!adventure.photoUrl.isNullOrEmpty()) {
+            AsyncImage(
+                model = adventure.photoUrl,
+                contentDescription = "Background Pendakian",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(150.dp), tint = Color.White.copy(alpha = 0.1f))
+            }
         }
 
-        // Overlay Gradient (Gelap di bagian bawah)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -150,7 +157,6 @@ fun AdventureShareCard(adventure: Adventure) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
-            // UKURAN FONT DIKECILKAN AGAR NAMA PANJANG MUAT
             Text(
                 text = adventure.mountainName.uppercase(),
                 color = Color.White,
@@ -168,7 +174,7 @@ fun AdventureShareCard(adventure: Adventure) {
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ShareStatItem("JARAK", "${String.format(indonesiaLocale, "%.1f", adventure.distanceMeters.toDouble() / 1000.0)} KM")
+                ShareStatItem("JARAK", "${String.format(indonesiaLocale, "%.1f", adventure.distanceMeters / 1000.0)} KM")
                 ShareStatItem("GAIN", "${String.format(indonesiaLocale, "%.0f", adventure.elevationGain.toDouble())} M")
             }
             Spacer(modifier = Modifier.height(16.dp))
