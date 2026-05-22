@@ -12,7 +12,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import com.musaan0129.peakfit.ui.features.altitude.TestAltitudeScreen
+//import com.musaan0129.peakfit.ui.features.altitude.TestAltitudeScreen
 import com.musaan0129.peakfit.ui.features.calories.CaloriesScreen
 import com.musaan0129.peakfit.ui.features.equipment.HikingEquipmentScreen
 import com.musaan0129.peakfit.ui.features.gohike.AdventureViewModel
@@ -22,7 +22,6 @@ import com.musaan0129.peakfit.ui.features.listadventure.ListAdventureScreen
 import com.musaan0129.peakfit.ui.features.map.MainViewModel
 import com.musaan0129.peakfit.ui.features.map.MapScreen
 import com.musaan0129.peakfit.ui.features.profile.AppViewModel
-import com.musaan0129.peakfit.ui.features.profile.EditProfileScreen
 import com.musaan0129.peakfit.ui.features.profile.ProfileScreen
 
 @RequiresApi(Build.VERSION_CODES.Q)
@@ -32,6 +31,9 @@ fun AppNavGraph(
     modifier: Modifier = Modifier,
     mainViewModel: MainViewModel = viewModel()
 ) {
+    // Kita panggil shared AdventureViewModel agar state-nya konsisten
+    val adventureViewModel: AdventureViewModel = viewModel()
+
     NavHost(
         navController = navController,
         startDestination = NavRoutes.GoHike.route,
@@ -39,8 +41,9 @@ fun AppNavGraph(
     ) {
         composable(route = NavRoutes.GoHike.route) {
             GoHikeScreen(
-                onNewAdventureClicked = {
-                    navController.navigate(NavRoutes.NewAdventure.route)
+                onNewAdventureClicked = { navController.navigate(NavRoutes.NewAdventure.route) },
+                onResumeAdventureClicked = { adventureId ->
+                    navController.navigate(NavRoutes.Map.route + "/$adventureId")
                 }
             )
         }
@@ -50,24 +53,9 @@ fun AppNavGraph(
                 viewModel = mainViewModel,
                 onNavigateBack = { navController.popBackStack() },
                 onMountainSelected = { mountainId, mountainName ->
+                    // Amankan data passing ke layar equipment
                     navController.navigate(NavRoutes.HikingEquipment.route + "/$mountainId/$mountainName")
                 },
-            )
-        }
-
-        composable(route = NavRoutes.Map.route) {
-            val adventureViewModel: AdventureViewModel = viewModel()
-
-            MapScreen(
-                viewModel = mainViewModel,
-                onFinished = {
-                    navController.navigate(NavRoutes.ListAdventure.route) {
-                        popUpTo(NavRoutes.GoHike.route) {
-                            inclusive = false
-                        }
-                        launchSingleTop = true
-                    }
-                }
             )
         }
 
@@ -78,46 +66,45 @@ fun AppNavGraph(
                 navArgument("mountainName") { type = NavType.StringType }
             )
         ) { backStackEntry ->
-            val context = LocalContext.current
-            backStackEntry.arguments?.getString("mountainId")
-            val mountainName = backStackEntry.arguments?.getString("mountainName")
+            val mountainId = backStackEntry.arguments?.getString("mountainId") ?: ""
+            val mountainName = backStackEntry.arguments?.getString("mountainName") ?: ""
 
             HikingEquipmentScreen(
+                mountainId = mountainId,
                 mountainName = mountainName,
                 onNavigateBack = { navController.popBackStack() },
+                viewModel = adventureViewModel,
                 onStartAdventure = {
-                    Toast.makeText(context, "Persiapan Selesai! Selamat Mendaki.", Toast.LENGTH_SHORT).show()
-                    navController.navigate(NavRoutes.Map.route) {
-                        popUpTo(NavRoutes.GoHike.route) { inclusive = false }
+                    navController.navigate(NavRoutes.GoHike.route) {
+                        popUpTo(NavRoutes.GoHike.route) { inclusive = true }
                     }
                 }
             )
         }
 
-        composable(route = NavRoutes.ListAdventure.route) {
-            ListAdventureScreen()
+        composable(
+            route = NavRoutes.Map.route + "/{adventureId}",
+            arguments = listOf(navArgument("adventureId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val adventureId = backStackEntry.arguments?.getString("adventureId")
+            MapScreen(
+                mainViewModel = mainViewModel,
+                adventureViewModel = adventureViewModel,
+                adventureId = adventureId,
+                onFinished = {
+                    navController.navigate(NavRoutes.GoHike.route) {
+                        popUpTo(NavRoutes.GoHike.route) { inclusive = true }
+                    }
+                }
+            )
         }
 
-        composable(route = NavRoutes.CaloriesScreen.route) {
-            CaloriesScreen()
-        }
-
+        composable(route = NavRoutes.ListAdventure.route) { ListAdventureScreen() }
+        composable(route = NavRoutes.CaloriesScreen.route) { CaloriesScreen() }
         composable(route = NavRoutes.Profile.route) {
-            val appViewModel: AppViewModel = viewModel()
-            ProfileScreen(
-                navController = navController,
-                appViewModel = appViewModel
-            )
+            ProfileScreen(navController = navController, appViewModel = viewModel())
         }
-
-        composable(route = NavRoutes.EditProfile.route) {
-            EditProfileScreen(navController)
-        }
-
-        composable(route = NavRoutes.TestAltitude.route) {
-            TestAltitudeScreen(
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
+        composable(route = NavRoutes.EditProfile.route) { com.musaan0129.peakfit.ui.features.profile.EditProfileScreen(navController) }
+//        composable(route = NavRoutes.TestAltitude.route) { TestAltitudeScreen(onNavigateBack = { navController.popBackStack() }) }
     }
 }

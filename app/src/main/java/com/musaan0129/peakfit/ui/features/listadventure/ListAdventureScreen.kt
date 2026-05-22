@@ -27,9 +27,12 @@ val GlassSurfaceLight = Color(0xFFF0F4F1).copy(alpha = 0.8f)
 fun ListAdventureScreen(
     viewModel: ListAdventureViewModel = viewModel()
 ) {
-    val adventures by viewModel.activities.collectAsState()
+    val allAdventures by viewModel.activities.collectAsState()
     var selectedAdventure by remember { mutableStateOf<Adventure?>(null) }
     var showSheet by remember { mutableStateOf(false) }
+
+    // HANYA AMBIL YANG SUDAH SELESAI
+    val completedAdventures = allAdventures.filter { it.status == "COMPLETED" }
 
     // Deteksi Tema
     val isSystemInDarkTheme = isSystemInDarkTheme()
@@ -41,15 +44,15 @@ fun ListAdventureScreen(
             TopAppBar(
                 title = { Text("Riwayat Pendakian", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent, // Tampilan modern menyatu dengan background
+                    containerColor = Color.Transparent,
                     titleContentColor = textColor
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.background // Mengikuti tema aplikasi bawaan
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            if (adventures.isEmpty()) {
+            if (completedAdventures.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Center,
@@ -65,9 +68,9 @@ fun ListAdventureScreen(
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp) // Jarak bento grid
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(adventures) { adventure ->
+                    items(completedAdventures) { adventure ->
                         ListAdventureItem(
                             adventure = adventure,
                             surfaceColor = surfaceColor,

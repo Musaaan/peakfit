@@ -1,5 +1,7 @@
 package com.musaan0129.peakfit.data.model
 
+import com.google.firebase.firestore.PropertyName
+
 data class Adventure(
     val id: String = "",
     val mountainId: String = "",
@@ -13,7 +15,12 @@ data class Adventure(
     val elevationGain: Int = 0,
 
     val type: AdventureType = AdventureType.HIKING,
-    val photoUrl: String? = null
+
+    @get:PropertyName("photoUrl")
+    @set:PropertyName("photoUrl")
+
+    var photoUrl: String? = "",
+    var status: String = "COMPLETED"
 )
 
 enum class AdventureType {
