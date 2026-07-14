@@ -29,6 +29,7 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.google.android.gms.location.*
+import com.musaan0129.peakfit.data.model.Adventure
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
@@ -55,6 +56,7 @@ import org.maplibre.geojson.Point
 @Composable
 fun MapScreen(
     viewModel: MainViewModel,
+    adventureId: String? = null,
     modifier: Modifier = Modifier,
     onFinished: () -> Unit
 ) {

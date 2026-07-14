@@ -15,17 +15,16 @@ import com.musaan0129.peakfit.data.source.local.prepareMapFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.maplibre.android.geometry.LatLng // Gunakan LatLng bawaan MapLibre
+import org.maplibre.android.geometry.LatLng
 import java.util.UUID
 
-// KOREKSI 1 & 2: Tambahkan Idle, lon, dan pastikan strukturnya lengkap
 sealed class MapUiState {
     object Idle : MapUiState()
     object Loading : MapUiState()
     data class Ready(
         val path: String,
         val lat: Double,
-        val lon: Double, // <-- Ditambahkan
+        val lon: Double,
         val name: String
     ) : MapUiState()
     data class Error(val msg: String) : MapUiState()
@@ -34,8 +33,10 @@ sealed class MapUiState {
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var startTime: Long = 0
-
     private var currentSelectedMountain: Mountain? = null
+
+    // Untuk menyimpan ID rencana pendakian aktif yang dilempar dari beranda
+    private var activeAdventureId: String? = null
 
     private val _mountains = MutableStateFlow<List<Mountain>>(emptyList())
     val mountains = _mountains.asStateFlow()
@@ -46,7 +47,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isTracking = MutableStateFlow(false)
     val isTracking = _isTracking.asStateFlow()
 
-    // KOREKSI 4: Ganti Coordinate menjadi LatLng
     private val _userPath = MutableStateFlow<List<LatLng>>(emptyList())
     val userPath = _userPath.asStateFlow()
 
@@ -83,14 +83,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             _mapUiState.value = MapUiState.Loading
-
             val context = getApplication<Application>().applicationContext
             val assetName = mountain.assetFileName
-
             val path = prepareMapFile(context, assetName)
 
             if (path != null) {
-                // KOREKSI 3: Pastikan semua parameter MapUiState.Ready terisi
                 _mapUiState.value = MapUiState.Ready(
                     path = path,
                     lat = mountain.startLat,
@@ -104,15 +101,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-
-    fun startTracking() {
+    // KOREKSI UTAMA 1: Fungsi startTracking menerima parameter adventureId dari Rencana
+    fun startTracking(adventureId: String? = null) {
         _isTracking.value = true
         _userPath.value = emptyList()
         startTime = System.currentTimeMillis()
+        activeAdventureId = adventureId // Simpan ID rencana jika dilanjutkan dari Home
     }
 
+    // KOREKSI UTAMA 2: Mengubah logic stop menjadi meng-update dokumen rencana yang ada
     fun stopTracking() {
         val mountain = currentSelectedMountain ?: return
+        val userId = Firebase.auth.currentUser?.uid ?: return
+        val db = Firebase.firestore
 
         val endTime = System.currentTimeMillis()
         val durationSeconds = (endTime - startTime) / 1000
@@ -120,36 +121,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val steps = (distance * 1.3).toInt()
         val calories = (durationSeconds / 60 * 7).toInt()
 
-        val adventureData = Adventure(
-            id = UUID.randomUUID().toString(),
-            mountainName = mountain.name,
-            mountainId = mountain.id,
-            timestamp = startTime,
-            durationSeconds = durationSeconds,
-            steps = steps,
-            distanceMeters = distance,
-            caloriesBurned = calories,
-            peakElevation = mountain.elevation,
-            type = AdventureType.HIKING
+        // Menggunakan ID Rencana lama jika ada, jika mendadak baru buat UUID baru
+        val finalAdventureId = activeAdventureId ?: UUID.randomUUID().toString()
+
+        val adventureUpdateData = mapOf(
+            "id" to finalAdventureId,
+            "mountainName" to mountain.name,
+            "mountainId" to mountain.id,
+            "durationSeconds" to durationSeconds,
+            "steps" to steps,
+            "distanceMeters" to distance.toFloat(),
+            "caloriesBurned" to calories,
+            "peakElevation" to mountain.elevation,
+            "isFinished" to true,
+            "status" to "COMPLETED" // ✨ UPDATE STATUS JADI SELESAI AGAR MASUK KE RIWAYAT
         )
 
-        saveActivityToFirebase(adventureData)
-        _isTracking.value = false
-    }
+        // Simpan atau Perbarui Dokumen di sub-collection user -> activities
+        db.collection("users").document(userId)
+            .collection("activities").document(finalAdventureId)
+            .set(adventureUpdateData, com.google.firebase.firestore.SetOptions.merge()) // Gunakan merge agar aman
+            .addOnSuccessListener {
+                Log.d("MainViewModel", "Pendakian berhasil di-update dengan status COMPLETED")
+            }
 
-    private fun saveActivityToFirebase(data: Adventure) {
-        val userId = Firebase.auth.currentUser?.uid ?: return
-        val db = Firebase.firestore
-
-        db.collection("users").document(userId).collection("activities").add(data)
-
+        // Akumulasi statistik profil user
         db.collection("users").document(userId).update(
-            "totalDistance", FieldValue.increment(data.distanceMeters / 1000),
+            "totalDistance", FieldValue.increment(distance / 1000.0),
             "totalHikes", FieldValue.increment(1)
         )
+
+        _isTracking.value = false
+        activeAdventureId = null // Reset ID setelah selesai
     }
 
-    // KOREKSI 4: Disesuaikan dengan LatLng MapLibre
     private fun calculateTotalDistance(path: List<LatLng>): Double {
         var total = 0.0
         for (i in 0 until path.size - 1) {
@@ -166,10 +171,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return total
     }
 
-    // KOREKSI 4: Disesuaikan dengan LatLng MapLibre
     fun updateLocation(lat: Double, lon: Double) {
         val newCoord = LatLng(lat, lon)
-
         _currentLocation.value = newCoord
 
         if (_isTracking.value) {
