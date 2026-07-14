@@ -228,6 +228,17 @@ fun ProfileScreen(
         ) {
             Text("KELUAR", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
+        // ... di dalam ProfileScreen.kt (tepat di bawah tombol KELUAR) ...
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = { appViewModel.restoreMountainData() },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
+        ) {
+            Text("RESTORE DATA GUNUNG", color = Color.White, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

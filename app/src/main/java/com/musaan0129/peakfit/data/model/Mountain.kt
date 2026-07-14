@@ -11,7 +11,6 @@ data class Mountain(
     var province: String = "",
     var description: String = "",
     var elevation: Int = 0,
-    var difficulty: Double = 0.0,
 
     @get:PropertyName("asset_file_name")
     @set:PropertyName("asset_file_name")
