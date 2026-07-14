@@ -40,12 +40,19 @@ val EmeraldHighlight = Color(0xFF2A9D8F)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HikingEquipmentScreen(
+    mountainId: String?,
     mountainName: String?,
     onNavigateBack: () -> Unit,
-    onStartAdventure: () -> Unit,
+    onNavigateToHome: () -> Unit,
+    onNavigateToMap: () -> Unit,
     viewModel: AdventureViewModel = viewModel()
 ) {
     val context = LocalContext.current
+
+    // --- STATE UNTUK DIALOG ---
+    var showOptionDialog by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val datePickerState = rememberDatePickerState()
 
     LaunchedEffect(Unit) {
         if (viewModel.currentEquipment.isEmpty()) {
@@ -80,7 +87,8 @@ fun HikingEquipmentScreen(
                 Button(
                     onClick = {
                         if (viewModel.validateEquipment()) {
-                            onStartAdventure()
+                            // Validasi berhasil, tampilkan dialog pilihan jadwal
+                            showOptionDialog = true
                         } else {
                             val message = if (isCamping) "Semua peralatan wajib camping harus dibawa!" else "Peralatan wajib tek-tok belum lengkap."
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
@@ -90,7 +98,11 @@ fun HikingEquipmentScreen(
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = CoralOrange)
                 ) {
-                    Text(text = if (isCamping) "SIAP CAMPING" else "SIAP TEK-TOK", fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text(
+                        text = if (isCamping) "SIMPAN PERSIAPAN CAMPING" else "SIMPAN PERSIAPAN TEK-TOK",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
                 }
             }
         }
@@ -100,7 +112,6 @@ fun HikingEquipmentScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // ... (Bagian Header dan Segmented Control tetap sama seperti sebelumnya) ...
             item {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     Text(mountainName ?: "Pilih Destinasi", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), color = textColor)
@@ -125,7 +136,6 @@ fun HikingEquipmentScreen(
                 }
             }
 
-            // --- HEADER ESENSIAL ---
             item {
                 Text("PERLENGKAPAN WAJIB (${essentialItems.count { it.isChecked }}/${essentialItems.size})", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = CoralOrange, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
             }
@@ -136,7 +146,6 @@ fun HikingEquipmentScreen(
                 )
             }
 
-            // --- HEADER OPSIONAL ---
             if (optionalItems.isNotEmpty()) {
                 item {
                     Text("OPSIONAL", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = Color.Gray, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
@@ -150,108 +159,170 @@ fun HikingEquipmentScreen(
             }
         }
     }
+
+    if (showOptionDialog) {
+        AlertDialog(
+            onDismissRequest = { showOptionDialog = false },
+            title = { Text("Kapan Anda akan mendaki?", fontWeight = FontWeight.Bold) },
+            text = { Text("Pilih 'Sekarang' untuk langsung memulai navigasi di peta, atau pilih tanggal untuk menyimpannya sebagai rencana di Beranda.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showOptionDialog = false
+                        onNavigateToMap()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldHighlight)
+                ) {
+                    Text("Sekarang (Peta)")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = {
+                        showOptionDialog = false
+                        showDatePicker = true
+                    }
+                ) {
+                    Text("Pilih Tanggal", color = EmeraldHighlight)
+                }
+            }
+        )
+    }
+
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    val selectedDateMillis = datePickerState.selectedDateMillis ?: System.currentTimeMillis()
+
+                    // Simpan data rencana ke Firestore
+                    viewModel.savePlannedAdventure(
+                        mountainId = mountainId ?: "unknown",
+                        mountainName = mountainName ?: "Pendakian",
+                        plannedDateMillis = selectedDateMillis,
+                        onComplete = {
+                            showDatePicker = false
+                            Toast.makeText(context, "Rencana pendakian tersimpan di Beranda!", Toast.LENGTH_SHORT).show()
+                            onNavigateToHome()
+                        }
+                    )
+                }) {
+                    Text("Simpan Rencana", fontWeight = FontWeight.Bold, color = CoralOrange)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Batal", color = Color.Gray)
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 }
 
-@Composable
-fun ExpandableEquipmentCard(
-    item: EquipmentItem,
-    surfaceColor: Color,
-    textColor: Color,
-    dividerColor: Color,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    // State untuk melacak apakah kartu sedang dibuka atau ditutup
-    var expanded by remember { mutableStateOf(false) }
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { expanded = !expanded } // Klik seluruh area kartu untuk expand
-            .animateContentSize( // Animasi halus saat ukuran kartu berubah
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium
-                )
-            ),
-        colors = CardDefaults.cardColors(containerColor = surfaceColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    @Composable
+    fun ExpandableEquipmentCard(
+        item: EquipmentItem,
+        surfaceColor: Color,
+        textColor: Color,
+        dividerColor: Color,
+        onCheckedChange: (Boolean) -> Unit
     ) {
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-                .fillMaxWidth()
-        ) {
-            // --- Baris Atas (Selalu Terlihat) ---
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = item.isChecked,
-                    onCheckedChange = { onCheckedChange(it) }, // Klik spesifik di checkbox untuk check/uncheck
-                    colors = CheckboxDefaults.colors(checkedColor = EmeraldHighlight, uncheckedColor = Color.Gray)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+        // State untuk melacak apakah kartu sedang dibuka atau ditutup
+        var expanded by remember { mutableStateOf(false) }
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (item.isChecked) FontWeight.Normal else FontWeight.Bold),
-                        color = textColor
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { expanded = !expanded } // Klik seluruh area kartu untuk expand
+                .animateContentSize( // Animasi halus saat ukuran kartu berubah
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium
                     )
-                    if (item.isEssential) {
-                        Text("Wajib dibawa", style = MaterialTheme.typography.labelSmall, color = CoralOrange)
+                ),
+            colors = CardDefaults.cardColors(containerColor = surfaceColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .fillMaxWidth()
+            ) {
+                // --- Baris Atas (Selalu Terlihat) ---
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = item.isChecked,
+                        onCheckedChange = { onCheckedChange(it) }, // Klik spesifik di checkbox untuk check/uncheck
+                        colors = CheckboxDefaults.colors(checkedColor = EmeraldHighlight, uncheckedColor = Color.Gray)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (item.isChecked) FontWeight.Normal else FontWeight.Bold),
+                            color = textColor
+                        )
+                        if (item.isEssential) {
+                            Text("Wajib dibawa", style = MaterialTheme.typography.labelSmall, color = CoralOrange)
+                        }
                     }
+
+                    // Ikon panah yang berubah arah sesuai state expanded
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (expanded) "Tutup detail" else "Lihat detail",
+                        tint = Color.Gray
+                    )
                 }
 
-                // Ikon panah yang berubah arah sesuai state expanded
-                Icon(
-                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Tutup detail" else "Lihat detail",
-                    tint = Color.Gray
-                )
-            }
+                // --- Area Detail (Hanya terlihat saat expanded = true) ---
+                if (expanded) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = dividerColor)
 
-            // --- Area Detail (Hanya terlihat saat expanded = true) ---
-            if (expanded) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = dividerColor)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    // TODO: [GANTI GAMBAR DISINI]
-                    // Ganti Box ini dengan Image() dari Coil (AsyncImage) atau painterResource jika gambar lokal.
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.Gray.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top
                     ) {
-                        // Ini ikon placeholder sementara
-                        Icon(imageVector = Icons.Default.Image, contentDescription = null, tint = Color.Gray)
+                        // TODO: [GANTI GAMBAR DISINI]
+                        // Ganti Box ini dengan Image() dari Coil (AsyncImage) atau painterResource jika gambar lokal.
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.Gray.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // Ini ikon placeholder sementara
+                            Icon(imageVector = Icons.Default.Image, contentDescription = null, tint = Color.Gray)
 
-                        /* Contoh penggunaan jika nanti sudah ada gambar asli:
-                        AsyncImage(
-                            model = item.imageUrl, // Asumsi Anda menambahkan field imageUrl di data class
-                            contentDescription = item.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
+                            /* Contoh penggunaan jika nanti sudah ada gambar asli:
+                            AsyncImage(
+                                model = item.imageUrl, // Asumsi Anda menambahkan field imageUrl di data class
+                                contentDescription = item.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            */
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        // TODO: [GANTI DESKRIPSI DISINI]
+                        // Anda bisa menambahkan field 'description' pada data class EquipmentItem Anda nanti
+                        Text(
+                            text = "Deskripsi singkat mengenai ${item.name} akan tampil di sini. Pastikan membawa barang dengan kualitas yang memadai.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = textColor.copy(alpha = 0.8f),
+                            overflow = TextOverflow.Ellipsis
                         )
-                        */
                     }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    // TODO: [GANTI DESKRIPSI DISINI]
-                    // Anda bisa menambahkan field 'description' pada data class EquipmentItem Anda nanti
-                    Text(
-                        text = "Deskripsi singkat mengenai ${item.name} akan tampil di sini. Pastikan membawa barang dengan kualitas yang memadai.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = textColor.copy(alpha = 0.8f),
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }
     }
-}
