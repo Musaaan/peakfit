@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -38,17 +39,27 @@ fun AppNavGraph(
         modifier = modifier
     ) {
         composable(route = NavRoutes.GoHike.route) {
-            // Injeksi ViewModel ke dalam layar
             val adventureViewModel: AdventureViewModel = viewModel()
+            val context = LocalContext.current // Tambahkan context untuk Toast
 
             GoHikeScreen(
-                viewModel = adventureViewModel, // Parameter baru yang kita tambahkan sebelumnya
+                viewModel = adventureViewModel,
                 onNewAdventureClicked = {
                     navController.navigate(NavRoutes.NewAdventure.route)
                 },
                 onPlannedAdventureClicked = { plannedAdventure ->
-                    // Ketika rencana diklik, kita masuk ke MapScreen membawa ID rencananya
-                    navController.navigate(NavRoutes.Map.route + "/${plannedAdventure.id}")
+                    // 1. CARI DATA GUNUNG DARI VIEWMODEL
+                    val selectedMountain = mainViewModel.mountains.value.find { it.id == plannedAdventure.mountainId }
+
+                    if (selectedMountain != null) {
+                        // 2. SURUH MAINVIEWMODEL MENYIAPKAN PETA SEBELUM PINDAH
+                        mainViewModel.selectAndLoadMountain(selectedMountain)
+
+                        // 3. NAVIGASI KE MAP
+                        navController.navigate(NavRoutes.Map.route + "/${plannedAdventure.id}")
+                    } else {
+                        Toast.makeText(context, "Mohon tunggu, data gunung sedang dimuat...", Toast.LENGTH_SHORT).show()
+                    }
                 }
             )
         }
@@ -58,6 +69,8 @@ fun AppNavGraph(
                 viewModel = mainViewModel,
                 onNavigateBack = { navController.popBackStack() },
                 onMountainSelected = { mountainId, mountainName ->
+                    // Pastikan mainViewModel.selectAndLoadMountain(mountain) juga dipanggil di NewAdventureScreen
+                    // saat gunung dipilih jika belum ada.
                     navController.navigate(NavRoutes.HikingEquipment.route + "/$mountainId/$mountainName")
                 },
             )
@@ -68,15 +81,26 @@ fun AppNavGraph(
             route = NavRoutes.Map.route + "/{adventureId}",
             arguments = listOf(navArgument("adventureId") { type = NavType.StringType; nullable = true })
         ) { backStackEntry ->
-            val adventureId = backStackEntry.arguments?.getString("adventureId")
+            val rawAdventureId = backStackEntry.arguments?.getString("adventureId")
+            val adventureId = if (rawAdventureId == "new") null else rawAdventureId
+            val adventureViewModel: AdventureViewModel = viewModel()
 
             MapScreen(
                 viewModel = mainViewModel,
-                adventureId = adventureId, // ID ini sekarang dilempar ke MapScreen
+                adventureId = adventureId,
                 onFinished = {
+                    // ✨ SOLUSI GPU CRASH & TOMBOL MACET
+
+                    // 1. Hancurkan layar Peta secara bersih (Simulasi tekan tombol Back ke Beranda)
+                    navController.popBackStack(NavRoutes.GoHike.route, inclusive = false)
+
+                    // 2. Pindah ke Riwayat menggunakan standar Bottom Bar
                     navController.navigate(NavRoutes.ListAdventure.route) {
-                        popUpTo(NavRoutes.GoHike.route) { inclusive = false }
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
                         launchSingleTop = true
+                        restoreState = true
                     }
                 }
             )
@@ -91,7 +115,7 @@ fun AppNavGraph(
             )
         ) { backStackEntry ->
             val context = LocalContext.current
-            val mountainId = backStackEntry.arguments?.getString("mountainId") // Tangkap mountainId
+            val mountainId = backStackEntry.arguments?.getString("mountainId")
             val mountainName = backStackEntry.arguments?.getString("mountainName")
 
             HikingEquipmentScreen(
@@ -99,12 +123,19 @@ fun AppNavGraph(
                 mountainName = mountainName,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToHome = {
-                    // Kembali ke Beranda (GoHikeScreen)
                     navController.popBackStack(NavRoutes.GoHike.route, inclusive = false)
                 },
                 onNavigateToMap = {
                     Toast.makeText(context, "Membuka Peta...", Toast.LENGTH_SHORT).show()
-                    navController.navigate(NavRoutes.Map.route) {
+
+                    // CARI GUNUNG DAN SIAPKAN PETA UNTUK PENDAKIAN MENDADAK
+                    val selectedMountain = mainViewModel.mountains.value.find { it.id == mountainId }
+                    if (selectedMountain != null) {
+                        mainViewModel.selectAndLoadMountain(selectedMountain)
+                    }
+
+                    // KOREKSI: Tambahkan "/new" karena rute MapScreen sekarang wajib ada path ID
+                    navController.navigate(NavRoutes.Map.route + "/new") {
                         popUpTo(NavRoutes.GoHike.route) { inclusive = false }
                     }
                 }

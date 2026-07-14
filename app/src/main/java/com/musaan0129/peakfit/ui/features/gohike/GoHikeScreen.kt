@@ -225,7 +225,6 @@ fun GoHikeScreen(
     }
 }
 
-// ... Biarkan fungsi PlannedAdventureCard dan StatCard Anda tetap sama seperti sebelumnya ...
 
 @Composable
 fun PlannedAdventureCard(

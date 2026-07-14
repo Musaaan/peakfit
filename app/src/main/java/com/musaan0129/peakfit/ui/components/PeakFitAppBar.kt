@@ -56,7 +56,7 @@ fun PeakFitAppBar() {
         // Logic menyembunyikan Bar pada rute tertentu
         val shouldHideBars = currentRoute?.let { route ->
             route == NavRoutes.NewAdventure.route ||
-                    route == NavRoutes.Map.route ||
+                    route.startsWith(NavRoutes.Map.route) ||
                     route == NavRoutes.Profile.route ||
                     route == NavRoutes.EditProfile.route ||
                     route == NavRoutes.TestAltitude.route ||

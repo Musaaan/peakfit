@@ -5,9 +5,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Looper
 import android.util.Log
-import android.widget.Toast // Tambahan Import
+import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures // Tambahan Import
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -16,7 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput // Tambahan Import
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,7 +29,6 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.google.android.gms.location.*
-import com.musaan0129.peakfit.data.model.Adventure
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
@@ -45,7 +44,6 @@ import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.RasterLayer
-import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.android.style.sources.TileSet
@@ -56,14 +54,13 @@ import org.maplibre.geojson.Point
 @Composable
 fun MapScreen(
     viewModel: MainViewModel,
-    adventureId: String? = null,
+    adventureId: String?, // ✨ KOREKSI 1: Tambahkan parameter ini agar sinkron dengan NavGraph
     modifier: Modifier = Modifier,
     onFinished: () -> Unit
 ) {
     val mapUiState by viewModel.mapUiState.collectAsState()
     val isTracking by viewModel.isTracking.collectAsState()
 
-    // State lokal untuk mengatur Jeda
     var isPaused by remember { mutableStateOf(false) }
 
     val userPath by viewModel.userPath.collectAsState()
@@ -80,7 +77,6 @@ fun MapScreen(
         }
     }
 
-    // 1. KUNCI PERUBAHAN: GPS hanya aktif jika isTracking TRUE dan isPaused FALSE
     val isActivelyTracking = isTracking && !isPaused
 
     DisposableEffect(isActivelyTracking) {
@@ -134,14 +130,12 @@ fun MapScreen(
                     hasLocationPermission = locationPermissionState.status.isGranted
                 )
 
-                // Overlay UI Bawah
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 24.dp, vertical = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Indikator Status
                     if (isTracking) {
                         val statusText = if (isPaused) "⏸️ Pendakian Dijeda" else "🔴 Merekam Jejak Pendakian..."
                         val statusColor = if (isPaused) Color(0xFFFFA000) else Color.Black.copy(alpha = 0.6f)
@@ -152,22 +146,16 @@ fun MapScreen(
                                 .background(statusColor)
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
-                            Text(
-                                text = statusText,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
+                            Text(text = statusText, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 
-                    // 2. KUNCI PERUBAHAN: Logika 3 Tombol (Mulai, Jeda, Lanjut/Selesai)
                     if (!isTracking) {
-                        // KONDISI 1: Belum Mulai
                         Button(
                             onClick = {
-                                viewModel.startTracking()
+                                // ✨ KOREKSI 2: Kirim adventureId ke ViewModel saat tracking dimulai
+                                viewModel.startTracking(adventureId = adventureId)
                                 isPaused = false
                             },
                             modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -177,22 +165,19 @@ fun MapScreen(
                             Text("MULAI PENDAKIAN", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     } else if (!isPaused) {
-                        // KONDISI 2: Sedang Tracking Berjalan
                         Button(
                             onClick = { isPaused = true },
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                             shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA000)) // Warna Orange/Amber
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFA000))
                         ) {
                             Text("JEDA PENDAKIAN", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                         }
                     } else {
-                        // KONDISI 3: Sedang Dijeda (Muncul 2 Tombol)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            // Tombol Lanjutkan
                             Button(
                                 onClick = { isPaused = false },
                                 modifier = Modifier.weight(1f).height(56.dp),
@@ -202,7 +187,6 @@ fun MapScreen(
                                 Text("LANJUTKAN", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                             }
 
-                            // Tombol Hold untuk Selesai
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -212,13 +196,11 @@ fun MapScreen(
                                     .pointerInput(Unit) {
                                         detectTapGestures(
                                             onLongPress = {
-                                                // Eksekusi jika ditekan lama
                                                 viewModel.stopTracking()
                                                 isPaused = false
                                                 onFinished()
                                             },
                                             onTap = {
-                                                // Beri tahu user jika hanya ditekan biasa
                                                 Toast.makeText(context, "Tahan tombol untuk menyelesaikan", Toast.LENGTH_SHORT).show()
                                             }
                                         )
@@ -241,7 +223,6 @@ fun MapScreen(
     }
 }
 
-// ... [Kode MapLibreScreen dan setupMapStyle di bawahnya TETAP SAMA seperti sebelumnya, tidak ada yang diubah] ...
 @SuppressLint("MissingPermission")
 @Composable
 fun MapLibreScreen(

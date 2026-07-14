@@ -121,21 +121,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val steps = (distance * 1.3).toInt()
         val calories = (durationSeconds / 60 * 7).toInt()
 
-        // Menggunakan ID Rencana lama jika ada, jika mendadak baru buat UUID baru
+        val isNewAdventure = activeAdventureId == null
         val finalAdventureId = activeAdventureId ?: UUID.randomUUID().toString()
 
-        val adventureUpdateData = mapOf(
+        // Gunakan mutableMapOf agar bisa ditambah jika ini pendakian mendadak
+        val adventureUpdateData = mutableMapOf<String, Any>(
             "id" to finalAdventureId,
             "mountainName" to mountain.name,
             "mountainId" to mountain.id,
             "durationSeconds" to durationSeconds,
             "steps" to steps,
-            "distanceMeters" to distance.toFloat(),
+            "distanceMeters" to distance.toFloat(), // Float/Double
             "caloriesBurned" to calories,
             "peakElevation" to mountain.elevation,
             "isFinished" to true,
-            "status" to "COMPLETED" // ✨ UPDATE STATUS JADI SELESAI AGAR MASUK KE RIWAYAT
+            "status" to "COMPLETED"
         )
+
+        // JIKA PENDAKIAN MENDADAK (Langsung dari Equipment tanpa Rencana),
+        // lengkapi struktur data agar sama dengan dokumen Rencana
+        if (isNewAdventure) {
+            adventureUpdateData["timestamp"] = startTime
+            adventureUpdateData["type"] = "TEKTOK" // Nilai default
+            adventureUpdateData["elevationGain"] = 0.0
+            adventureUpdateData["currentAltitude"] = 0.0
+        }
 
         // Simpan atau Perbarui Dokumen di sub-collection user -> activities
         db.collection("users").document(userId)
