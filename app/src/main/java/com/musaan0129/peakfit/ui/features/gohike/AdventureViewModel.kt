@@ -10,12 +10,20 @@ import androidx.lifecycle.ViewModel
 import com.google.android.gms.location.LocationCallback
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.musaan0129.peakfit.data.model.Adventure
 import com.musaan0129.peakfit.data.model.EquipmentItem
 import com.musaan0129.peakfit.data.source.dummy.campingEquipmentList
 import com.musaan0129.peakfit.data.source.dummy.tektokEquipmentList
 import com.musaan0129.peakfit.util.LocationUtils
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 class AdventureViewModel : ViewModel() {
+
+    // --- KOREKSI: Properti Rencana dipindah ke dalam class ---
+    private val _plannedAdventures = MutableStateFlow<List<Adventure>>(emptyList())
+    val plannedAdventures = _plannedAdventures.asStateFlow()
+
     var isTracking by mutableStateOf(false)
         private set
 
@@ -34,6 +42,25 @@ class AdventureViewModel : ViewModel() {
     private var locationCallback: LocationCallback? = null
     private var locationUtils: LocationUtils? = null
 
+    init {
+        // Panggil saat ViewModel dibuat (sekarang ada di dalam class)
+        fetchPlannedAdventures()
+    }
+
+    // --- KOREKSI: Fungsi ini dipindah ke dalam class ---
+    private fun fetchPlannedAdventures() {
+        val userId = auth.currentUser?.uid ?: return
+        db.collection("users").document(userId).collection("activities")
+            .whereEqualTo("status", "PLANNED")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    return@addSnapshotListener
+                }
+                val plans = snapshot?.mapNotNull { it.toObject(Adventure::class.java) } ?: emptyList()
+                _plannedAdventures.value = plans.sortedBy { it.timestamp }
+            }
+    }
+
     fun startAdventure(
         utils: LocationUtils,
         mountainId: String = "unknown",
@@ -47,19 +74,14 @@ class AdventureViewModel : ViewModel() {
         val newId = java.util.UUID.randomUUID().toString()
         currentAdventureId = newId
 
-        // Tentukan Tipe berdasarkan State isCampingMode
-        // Pastikan string ini SAMA PERSIS dengan nama di Enum AdventureType
         val adventureType = if (isCampingMode) "CAMPING" else "TEKTOK"
-
         val userId = auth.currentUser?.uid
         if (userId != null) {
             val initialData = hashMapOf(
                 "id" to newId,
                 "mountainId" to mountainId,
                 "mountainName" to mountainName,
-
-                "type" to adventureType, // <--- UPDATE DI SINI (Jangan hardcode "HIKING")
-
+                "type" to adventureType,
                 "timestamp" to System.currentTimeMillis(),
                 "elevationGain" to 0.0,
                 "currentAltitude" to 0.0,
@@ -75,7 +97,6 @@ class AdventureViewModel : ViewModel() {
                 .set(initialData)
         }
 
-        // ... (Kode Request Location Updates tetap sama)
         locationCallback = object : LocationCallback() {
             override fun onLocationResult(result: com.google.android.gms.location.LocationResult) {
                 super.onLocationResult(result)
@@ -132,13 +153,11 @@ class AdventureViewModel : ViewModel() {
         }
     }
 
-    //Penggabungan Equipment dan Type pendakian
-
-
     private val _currentEquipment = mutableStateListOf<EquipmentItem>()
     val currentEquipment: List<EquipmentItem> get() = _currentEquipment
     var isCampingMode by mutableStateOf(true)
         private set
+
     fun loadEquipmentForMountain() {
         setTripMode(true)
     }
@@ -151,6 +170,7 @@ class AdventureViewModel : ViewModel() {
             _currentEquipment.add(item.copy(isChecked = false))
         }
     }
+
     fun toggleEquipmentCheck(itemId: String, isChecked: Boolean) {
         val index = _currentEquipment.indexOfFirst { it.id == itemId }
         if (index != -1) {
@@ -164,5 +184,39 @@ class AdventureViewModel : ViewModel() {
         } else {
             return _currentEquipment.filter { it.isEssential }.all { it.isChecked }
         }
+    }
+
+    fun savePlannedAdventure(
+        mountainId: String,
+        mountainName: String,
+        plannedDateMillis: Long,
+        onComplete: () -> Unit
+    ) {
+        val newId = java.util.UUID.randomUUID().toString()
+        val userId = auth.currentUser?.uid ?: return
+        val adventureType = if (isCampingMode) "CAMPING" else "TEKTOK"
+
+        val plannedData = hashMapOf(
+            "id" to newId,
+            "mountainId" to mountainId,
+            "mountainName" to mountainName,
+            "type" to adventureType,
+            "timestamp" to plannedDateMillis,
+            "elevationGain" to 0.0,
+            "currentAltitude" to 0.0,
+            "distanceMeters" to 0,
+            "caloriesBurned" to 0,
+            "durationSeconds" to 0,
+            "steps" to 0,
+            "isFinished" to false,
+            "status" to "PLANNED"
+        )
+
+        db.collection("users").document(userId)
+            .collection("activities").document(newId)
+            .set(plannedData)
+            .addOnSuccessListener {
+                onComplete()
+            }
     }
 }

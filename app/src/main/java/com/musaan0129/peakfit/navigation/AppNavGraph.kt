@@ -38,9 +38,17 @@ fun AppNavGraph(
         modifier = modifier
     ) {
         composable(route = NavRoutes.GoHike.route) {
+            // Injeksi ViewModel ke dalam layar
+            val adventureViewModel: AdventureViewModel = viewModel()
+
             GoHikeScreen(
+                viewModel = adventureViewModel, // Parameter baru yang kita tambahkan sebelumnya
                 onNewAdventureClicked = {
                     navController.navigate(NavRoutes.NewAdventure.route)
+                },
+                onPlannedAdventureClicked = { plannedAdventure ->
+                    // Ketika rencana diklik, kita masuk ke MapScreen membawa ID rencananya
+                    navController.navigate(NavRoutes.Map.route + "/${plannedAdventure.id}")
                 }
             )
         }
@@ -55,21 +63,25 @@ fun AppNavGraph(
             )
         }
 
-        composable(route = NavRoutes.Map.route) {
-            val adventureViewModel: AdventureViewModel = viewModel()
+// Di dalam AppNavGraph.kt
+        composable(
+            route = NavRoutes.Map.route + "/{adventureId}",
+            arguments = listOf(navArgument("adventureId") { type = NavType.StringType; nullable = true })
+        ) { backStackEntry ->
+            val adventureId = backStackEntry.arguments?.getString("adventureId")
 
             MapScreen(
                 viewModel = mainViewModel,
+                adventureId = adventureId, // ID ini sekarang dilempar ke MapScreen
                 onFinished = {
                     navController.navigate(NavRoutes.ListAdventure.route) {
-                        popUpTo(NavRoutes.GoHike.route) {
-                            inclusive = false
-                        }
+                        popUpTo(NavRoutes.GoHike.route) { inclusive = false }
                         launchSingleTop = true
                     }
                 }
             )
         }
+
 
         composable(
             route = NavRoutes.HikingEquipment.route + "/{mountainId}/{mountainName}",
@@ -79,20 +91,26 @@ fun AppNavGraph(
             )
         ) { backStackEntry ->
             val context = LocalContext.current
-            backStackEntry.arguments?.getString("mountainId")
+            val mountainId = backStackEntry.arguments?.getString("mountainId") // Tangkap mountainId
             val mountainName = backStackEntry.arguments?.getString("mountainName")
 
             HikingEquipmentScreen(
+                mountainId = mountainId,
                 mountainName = mountainName,
                 onNavigateBack = { navController.popBackStack() },
-                onStartAdventure = {
-                    Toast.makeText(context, "Persiapan Selesai! Selamat Mendaki.", Toast.LENGTH_SHORT).show()
+                onNavigateToHome = {
+                    // Kembali ke Beranda (GoHikeScreen)
+                    navController.popBackStack(NavRoutes.GoHike.route, inclusive = false)
+                },
+                onNavigateToMap = {
+                    Toast.makeText(context, "Membuka Peta...", Toast.LENGTH_SHORT).show()
                     navController.navigate(NavRoutes.Map.route) {
                         popUpTo(NavRoutes.GoHike.route) { inclusive = false }
                     }
                 }
             )
         }
+
 
         composable(route = NavRoutes.ListAdventure.route) {
             ListAdventureScreen()

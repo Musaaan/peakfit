@@ -1,12 +1,28 @@
 package com.musaan0129.peakfit.ui.features.share
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -18,7 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.layout.ContentScale // Tambahan Import
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -77,8 +93,9 @@ fun ShareAdventureDialog(
                 onClick = {
                     coroutineScope.launch {
                         val bitmap = graphicsLayer.toImageBitmap().asAndroidBitmap()
+                        // KOREKSI: Parameter disesuaikan menjadi 3 buah agar pas dengan ShareHelper
                         ShareHelper.shareToWhatsApp(
-                            context, bitmap, adventure.mountainName, adventure.distanceMeters,
+                            context, bitmap, adventure.mountainName, adventure.distanceMeters.toDouble()
                         )
                         onDismiss()
                     }
@@ -113,6 +130,7 @@ fun AdventureShareCard(adventure: Adventure) {
             .fillMaxSize()
             .background(Color(0xFF1B3B2A)) // Warna dasar hijau gelap
     ) {
+        // Penanganan kondisi photoUrl nullable agar aman dari NullPointerException
         if (!adventure.photoUrl.isNullOrEmpty()) {
             AsyncImage(
                 model = adventure.photoUrl,
@@ -174,8 +192,8 @@ fun AdventureShareCard(adventure: Adventure) {
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ShareStatItem("JARAK", "${String.format(indonesiaLocale, "%.1f", adventure.distanceMeters / 1000.0)} KM")
-                ShareStatItem("GAIN", "${String.format(indonesiaLocale, "%.0f", adventure.elevationGain.toDouble())} M")
+                ShareStatItem("JARAK", "${String.format(indonesiaLocale, "%.1f", adventure.distanceMeters.toDouble() / 1000.0)} KM")
+                ShareStatItem("GAIN", "${String.format(indonesiaLocale, "%.0f", adventure.elevationGain)} M")
             }
             Spacer(modifier = Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
