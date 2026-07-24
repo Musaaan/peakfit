@@ -1,6 +1,9 @@
 package com.musaan0129.peakfit.ui.features.share
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,11 +35,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,7 +69,7 @@ fun ShareAdventureDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(28.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -69,14 +78,15 @@ fun ShareAdventureDialog(
                 text = "Preview Postingan",
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
-                modifier = Modifier.padding(bottom = 16.dp)
+                modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp)
             )
 
+            // Container untuk Capture Image
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(9f / 16f)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(20.dp)) // Sudut lebih membulat (Modern)
                     .drawWithContent {
                         graphicsLayer.record {
                             this@drawWithContent.drawContent()
@@ -93,7 +103,6 @@ fun ShareAdventureDialog(
                 onClick = {
                     coroutineScope.launch {
                         val bitmap = graphicsLayer.toImageBitmap().asAndroidBitmap()
-                        // KOREKSI: Parameter disesuaikan menjadi 3 buah agar pas dengan ShareHelper
                         ShareHelper.shareToWhatsApp(
                             context, bitmap, adventure.mountainName, adventure.distanceMeters.toDouble()
                         )
@@ -102,7 +111,7 @@ fun ShareAdventureDialog(
                 },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6D3B)) // CoralOrange
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)) // Modern Forest Green
             ) {
                 Icon(Icons.Default.Share, contentDescription = null, tint = Color.White)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -110,7 +119,7 @@ fun ShareAdventureDialog(
             }
 
             TextButton(onClick = onDismiss, modifier = Modifier.padding(top = 8.dp)) {
-                Text("Batal", color = Color.Gray)
+                Text("Batal", color = Color.Gray, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -125,13 +134,32 @@ fun AdventureShareCard(adventure: Adventure) {
     val minutes = (adventure.durationSeconds % 3600) / 60
     val durationString = if (hours > 0) "${hours}j ${minutes}m" else "${minutes}m"
 
+    val accentGreen = Color(0xFF00E676) // Bright Neon/Lime Green untuk aksen rute & teks
+    val darkForestBg = Color(0xFF071A0E) // Warna hijau sangat gelap (hampir hitam) untuk gradient bawah
+
+    val context = LocalContext.current
+
+    // Mendapatkan ID Resource Drawable dari string nama file
+    val imageResId = remember(adventure.photoUrl) {
+        val resName = adventure.photoUrl ?: ""
+        context.resources.getIdentifier(resName, "drawable", context.packageName)
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF1B3B2A)) // Warna dasar hijau gelap
+            .background(Color(0xFF1B3B2A))
     ) {
-        // Penanganan kondisi photoUrl nullable agar aman dari NullPointerException
-        if (!adventure.photoUrl.isNullOrEmpty()) {
+        // 1. GAMBAR BACKGROUND
+        // seperti ini cara pemanggilan gambar yang sudah sesuai
+        if (imageResId != 0) {
+            Image(
+                painter = painterResource(id = imageResId),
+                contentDescription = "Background Pendakian",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (!adventure.photoUrl.isNullOrEmpty()) {
             AsyncImage(
                 model = adventure.photoUrl,
                 contentDescription = "Background Pendakian",
@@ -143,32 +171,103 @@ fun AdventureShareCard(adventure: Adventure) {
                 modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(150.dp), tint = Color.White.copy(alpha = 0.1f))
-            }
+                Icon(
+                    imageVector = Icons.Default.Image,
+                    contentDescription = null,
+                    modifier = Modifier.size(150.dp),
+                    tint = Color.White.copy(alpha = 0.1f)
+                )            }
         }
 
+        // 2. GRADIENT OVERLAY (Nuansa Hijau Gelap)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.95f)),
-                        startY = 300f
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.2f),
+                            darkForestBg.copy(alpha = 0.95f)
+                        ),
+                        startY = 200f
                     )
                 )
         )
 
-        // Logo Kanan Atas
-        Text(
-            text = "PEAKFIT",
-            color = Color.White,
-            fontWeight = FontWeight.Black,
-            fontSize = 16.sp,
-            letterSpacing = 2.sp,
-            modifier = Modifier.align(Alignment.TopEnd).padding(20.dp)
-        )
+        // 3. MENGGAMBAR RUTE JALUR
+        if (adventure.routePoints.isNotEmpty() && adventure.routePoints.size > 1) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val minLat = adventure.routePoints.minOf { it["lat"] ?: 0.0 }
+                val maxLat = adventure.routePoints.maxOf { it["lat"] ?: 0.0 }
+                val minLon = adventure.routePoints.minOf { it["lon"] ?: 0.0 }
+                val maxLon = adventure.routePoints.maxOf { it["lon"] ?: 0.0 }
 
-        // Teks dan Data Pendakian
+                val latRange = maxLat - minLat
+                val lonRange = maxLon - minLon
+
+                val padding = 100f
+                val canvasWidth = size.width - (padding * 2)
+                val canvasHeight = (size.height / 2.5f) // Disesuaikan agar tidak terlalu ke bawah
+
+                val scaleX = if (lonRange > 0) canvasWidth / lonRange else 1.0
+                val scaleY = if (latRange > 0) canvasHeight / latRange else 1.0
+                val scale = minOf(scaleX, scaleY).toFloat()
+
+                val actualDrawWidth = (lonRange * scale).toFloat()
+                val actualDrawHeight = (latRange * scale).toFloat()
+
+                val offsetX = padding + (canvasWidth - actualDrawWidth) / 2f
+                val offsetY = padding + (canvasHeight - actualDrawHeight) / 2f
+
+                val path = Path()
+
+                adventure.routePoints.forEachIndexed { index, point ->
+                    val lat = point["lat"] ?: 0.0
+                    val lon = point["lon"] ?: 0.0
+
+                    val x = (offsetX + ((lon - minLon) * scale)).toFloat()
+                    val y = (offsetY + ((maxLat - lat) * scale)).toFloat()
+
+                    if (index == 0) {
+                        path.moveTo(x, y)
+                    } else {
+                        path.lineTo(x, y)
+                    }
+                }
+
+                // Shadow line
+                drawPath(
+                    path = path,
+                    color = Color.Black.copy(alpha = 0.6f),
+                    style = Stroke(width = 20f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+
+                // Neon Green Line
+                drawPath(
+                    path = path,
+                    color = accentGreen,
+                    style = Stroke(width = 12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+            }
+        }
+
+        // 4. WATERMARK LOGO
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.align(Alignment.TopEnd).padding(20.dp)
+        ) {
+            Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(accentGreen))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "PEAKFIT",
+                color = Color.White,
+                fontWeight = FontWeight.Black,
+                fontSize = 16.sp,
+                letterSpacing = 2.sp
+            )
+        }
+
+        // 5. TEKS & KOTAK STATISTIK (Glassmorphism UI)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -176,29 +275,50 @@ fun AdventureShareCard(adventure: Adventure) {
             verticalArrangement = Arrangement.Bottom
         ) {
             Text(
-                text = adventure.mountainName.uppercase(),
-                color = Color.White,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Black,
-                lineHeight = 32.sp
+                text = "MISI SELESAI",
+                color = accentGreen,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.sp
             )
 
             Text(
-                text = "MISI SELESAI • $dateString",
-                color = Color(0xFFFF6D3B),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
+                text = adventure.mountainName.uppercase(),
+                color = Color.White,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Black,
+                lineHeight = 36.sp,
+                modifier = Modifier.padding(bottom = 4.dp)
             )
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ShareStatItem("JARAK", "${String.format(indonesiaLocale, "%.1f", adventure.distanceMeters.toDouble() / 1000.0)} KM")
-                ShareStatItem("GAIN", "${String.format(indonesiaLocale, "%.0f", adventure.elevationGain)} M")
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ShareStatItem("WAKTU", durationString)
-                ShareStatItem("KALORI", "${adventure.caloriesBurned} KCAL")
+            Text(
+                text = dateString,
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(bottom = 20.dp)
+            )
+
+            // Panel Statistik (Transparan/Glassmorphism)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.White.copy(alpha = 0.1f))
+                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
+                    .padding(20.dp)
+            ) {
+                Column {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        ShareStatItem("JARAK", "${String.format(indonesiaLocale, "%.1f", adventure.distanceMeters.toDouble() / 1000.0)} KM")
+                        ShareStatItem("ELEVASI", "${String.format(indonesiaLocale, "%.0f", adventure.elevationGain)} M")
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        ShareStatItem("WAKTU", durationString)
+                        ShareStatItem("KALORI", "${adventure.caloriesBurned} KCAL")
+                    }
+                }
             }
         }
     }
@@ -207,7 +327,18 @@ fun AdventureShareCard(adventure: Adventure) {
 @Composable
 fun ShareStatItem(label: String, value: String) {
     Column {
-        Text(text = label, color = Color.LightGray, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-        Text(text = value, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Text(
+            text = label,
+            color = Color.White.copy(alpha = 0.6f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.5.sp
+        )
+        Text(
+            text = value,
+            color = Color.White,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
     }
 }

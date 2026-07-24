@@ -2,6 +2,7 @@ package com.musaan0129.peakfit.ui.components
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -9,12 +10,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow // <--- IMPORT PENTING INI
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -53,7 +54,7 @@ fun PeakFitAppBar() {
         val currentDestination = navBackStackEntry?.destination
         val currentRoute = currentDestination?.route
 
-        // Logic menyembunyikan Bar pada rute tertentu
+        // Logic menyembunyikan Bar pada rute tertentu (Menggunakan startsWith untuk Map)
         val shouldHideBars = currentRoute?.let { route ->
             route == NavRoutes.NewAdventure.route ||
                     route.startsWith(NavRoutes.Map.route) ||
@@ -62,6 +63,13 @@ fun PeakFitAppBar() {
                     route == NavRoutes.TestAltitude.route ||
                     route.startsWith(NavRoutes.HikingEquipment.route)
         } ?: false
+
+        // --- TEMA WARNA HIJAU MODERN ---
+        val isDark = isSystemInDarkTheme()
+        val accentGreen = if (isDark) Color(0xFF4CAF50) else Color(0xFF2E7D32)
+        val textColorPrimary = if (isDark) Color.White else Color(0xFF1A1A1A)
+        val inactiveColor = if (isDark) Color.White.copy(alpha = 0.4f) else Color.DarkGray.copy(alpha = 0.5f)
+        val barBgColor = if (isDark) Color(0xFF121212) else Color.White
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -72,15 +80,16 @@ fun PeakFitAppBar() {
                     CenterAlignedTopAppBar(
                         title = {
                             Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                text = "PEAKFIT", // Diganti menjadi kapital & lebih tegas
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 3.sp,
+                                color = accentGreen // Memakai warna hijau aksen
                             )
                         },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            titleContentColor = MaterialTheme.colorScheme.primary
+                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                            containerColor = barBgColor,
+                            titleContentColor = accentGreen
                         ),
                         actions = {
                             IconButton(onClick = {
@@ -89,13 +98,12 @@ fun PeakFitAppBar() {
                                 Icon(
                                     painter = painterResource(id = R.drawable.outline_account_circle_24),
                                     contentDescription = "Profile",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = textColorPrimary, // Mengikuti tema light/dark
                                     modifier = Modifier.size(28.dp)
                                 )
                             }
                         },
-                        // Modifier shadow sekarang akan dikenali karena import androidx.compose.ui.draw.shadow
-                        modifier = Modifier.shadow(elevation = 2.dp)
+                        modifier = Modifier.shadow(elevation = 4.dp)
                     )
                 }
             },
@@ -104,7 +112,7 @@ fun PeakFitAppBar() {
             bottomBar = {
                 if (!shouldHideBars) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = barBgColor,
                         tonalElevation = 8.dp
                     ) {
                         navItemList.forEach { navItem ->
@@ -127,18 +135,22 @@ fun PeakFitAppBar() {
                                     Icon(
                                         painter = navItem.icon,
                                         contentDescription = navItem.deskripsi,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray
+                                        modifier = Modifier.size(26.dp)
                                     )
                                 },
                                 label = {
                                     Text(
                                         text = navItem.deskripsi,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 11.sp
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                    selectedIconColor = accentGreen, // Hijau saat aktif
+                                    selectedTextColor = accentGreen, // Teks hijau saat aktif
+                                    unselectedIconColor = inactiveColor,
+                                    unselectedTextColor = inactiveColor,
+                                    indicatorColor = accentGreen.copy(alpha = 0.15f) // Background "Pil" hijau transparan
                                 )
                             )
                         }
@@ -146,6 +158,7 @@ fun PeakFitAppBar() {
                 }
             }
         ) { innerPadding ->
+            // KUNCI PERBAIKAN: innerPadding kembali digunakan secara utuh agar tombol di layar tidak tertimpa
             AppNavGraph(
                 navController = navController,
                 modifier = Modifier.padding(innerPadding)

@@ -24,5 +24,7 @@ data class Adventure(
     @get:PropertyName("photoUrl")
     @set:PropertyName("photoUrl")
     var photoUrl: String? = "",
-    var status: String = "COMPLETED"
+    var status: String = "COMPLETED",
+
+    var routePoints: List<Map<String, Double>> = emptyList()
 )

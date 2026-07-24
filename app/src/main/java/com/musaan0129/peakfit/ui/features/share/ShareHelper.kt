@@ -30,7 +30,7 @@ object ShareHelper {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, contentUri)
-                putExtra(Intent.EXTRA_TEXT, "Saya baru saja mendaki $mountainName sejauh $distanceMeters meter, aplikasi PeakFit! 🏔️🔥")
+                putExtra(Intent.EXTRA_TEXT, "Saya baru saja mendaki $mountainName sejauh ${distanceMeters.toInt()} meter, aplikasi PeakFit! 🏔️🔥")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
                 // BARIS INI akan memaksa membuka WhatsApp.

@@ -1,6 +1,7 @@
 package com.musaan0129.peakfit.ui.features.gohike
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,10 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Park
-import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,7 +94,7 @@ fun NewAdventureScreen(
             onDismissRequest = { showBottomSheet = false },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) // Sudut lebih membulat
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             MountainDetailSheetContent(
                 mountain = selectedMountain!!,
@@ -110,17 +110,32 @@ fun NewAdventureScreen(
 
 @Composable
 fun MountainCardItem(mountain: Mountain, onClick: () -> Unit) {
+    val context = LocalContext.current
+
+    // Mendapatkan ID Resource Drawable dari string nama file
+    val imageResId = remember(mountain.coverImageUrl) {
+        context.resources.getIdentifier(mountain.coverImageUrl, "drawable", context.packageName)
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(220.dp) // Sedikit lebih tinggi
+            .height(220.dp)
             .clickable { onClick() },
         shape = RoundedCornerShape(24.dp),
         elevation = CardDefaults.cardElevation(8.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Background Image menggunakan Coil
-            if (mountain.coverImageUrl.isNotEmpty()) {
+
+            // seperti ini cara pemanggilan gambar yang sudah sesuai
+            if (imageResId != 0) {
+                Image(
+                    painter = painterResource(id = imageResId),
+                    contentDescription = "Gambar ${mountain.name}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else if (mountain.coverImageUrl.isNotEmpty()) {
                 AsyncImage(
                     model = mountain.coverImageUrl,
                     contentDescription = "Gambar ${mountain.name}",
@@ -193,6 +208,12 @@ fun MountainCardItem(mountain: Mountain, onClick: () -> Unit) {
 @Composable
 fun MountainDetailSheetContent(mountain: Mountain, onConfirm: () -> Unit) {
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
+
+    // Mendapatkan ID Resource Drawable dari string nama file
+    val imageResId = remember(mountain.coverImageUrl) {
+        context.resources.getIdentifier(mountain.coverImageUrl, "drawable", context.packageName)
+    }
 
     Column(
         modifier = Modifier
@@ -200,21 +221,29 @@ fun MountainDetailSheetContent(mountain: Mountain, onConfirm: () -> Unit) {
             .verticalScroll(scrollState)
             .padding(bottom = 24.dp)
     ) {
-        // Gambar Full Width di bagian atas Sheet
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(250.dp)
                 .background(Color.LightGray)
         ) {
-            if (mountain.coverImageUrl.isNotEmpty()) {
+
+            // seperti ini cara pemanggilan gambar yang sudah sesuai
+            if (imageResId != 0) {//jika berupa string
+                Image(
+                    painter = painterResource(id = imageResId),
+                    contentDescription = "Gambar ${mountain.name}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else if (mountain.coverImageUrl.isNotEmpty()) {//jika berupa alamat url
                 AsyncImage(
                     model = mountain.coverImageUrl,
                     contentDescription = "Gambar ${mountain.name}",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-            } else {
+            } else {//jika tidak ada gambar
                 Icon(Icons.Default.Image, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(64.dp).align(Alignment.Center))
             }
         }
@@ -240,7 +269,6 @@ fun MountainDetailSheetContent(mountain: Mountain, onConfirm: () -> Unit) {
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Desain Preview Peta Modern (Dashboard Card)
             Text(text = "Kesiapan Peta Navigasi", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(bottom = 8.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),

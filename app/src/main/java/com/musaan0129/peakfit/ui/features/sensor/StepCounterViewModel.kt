@@ -1,4 +1,4 @@
-package com.musaan0129.peakfit.ui.features.calories
+package com.musaan0129.peakfit.ui.features.sensor
 
 import android.app.Application
 import android.content.Context

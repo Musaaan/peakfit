@@ -15,11 +15,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -45,7 +47,7 @@ import java.util.Locale
 @Composable
 fun GoHikeScreen(
     modifier: Modifier = Modifier,
-    viewModel: AdventureViewModel = viewModel(), // Inject ViewModel di sini
+    viewModel: AdventureViewModel = viewModel(),
     onPlannedAdventureClicked: (Adventure) -> Unit = {},
     onNewAdventureClicked: () -> Unit
 ) {
@@ -53,6 +55,7 @@ fun GoHikeScreen(
 
     // Ambil data dari ViewModel secara realtime
     val plannedAdventures by viewModel.plannedAdventures.collectAsState()
+    val totalStats by viewModel.totalStats.collectAsState()
 
     // Sistem Warna
     val bgTop = if (isDark) Color(0xFF1B3B2A) else Color(0xFFC8E6C9)
@@ -64,17 +67,25 @@ fun GoHikeScreen(
     val accentGreen = if (isDark) Color(0xFF4CAF50) else Color(0xFF2E7D32)
     val iconColor = if (isDark) Color.White else Color(0xFF2E5B48)
 
-    // Gunakan Box untuk background gradient, lalu Scaffold di dalamnya
+    // Format nilai
+    val totalKm = String.format(Locale.getDefault(), "%.1f km", totalStats.distanceMeters / 1000.0)
+
+    // Konversi detik ke jam dan menit
+    val totalJam = totalStats.durationSeconds / 3600
+    val totalMenit = (totalStats.durationSeconds % 3600) / 60
+    val formattedDuration = if (totalJam > 0) "${totalJam}j ${totalMenit}m" else "${totalMenit}m"
+
+    val totalKaloriFormat = "${totalStats.caloriesBurned} kcal"
+    val totalLangkahFormat = "${totalStats.steps}"
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(brush = Brush.verticalGradient(colors = listOf(bgTop, bgBottom)))
     ) {
-        // Scaffold memastikan tombol menempel di bawah (bottomBar) dan area tengah bisa discroll
         Scaffold(
-            containerColor = Color.Transparent, // Biarkan gradient dari Box terlihat
+            containerColor = Color.Transparent,
             bottomBar = {
-                // --- TOMBOL UTAMA (STICKY BOTTOM) ---
                 Box(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
                     Button(
                         onClick = onNewAdventureClicked,
@@ -93,18 +104,15 @@ fun GoHikeScreen(
                 }
             }
         ) { innerPadding ->
-
-            // --- KONTEN UTAMA (SCROLLABLE) ---
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding) // Hindari tertimpa tombol bottomBar
-                    .verticalScroll(rememberScrollState()) // SEKARANG PASTI BISA DI-SCROLL
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
                     .padding(top = 24.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-
                 // --- HEADER ---
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -123,12 +131,6 @@ fun GoHikeScreen(
                             Text("Hi, Pendaki!", color = textColorSecondary, style = MaterialTheme.typography.labelLarge)
                             Text("Siap Berpetualang?", color = textColorPrimary, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
                         }
-                    }
-                    IconButton(
-                        onClick = { /* TODO: Open Notif */ },
-                        modifier = Modifier.background(cardBgColor, CircleShape)
-                    ) {
-                        Icon(Icons.Outlined.Notifications, contentDescription = "Notifikasi", tint = textColorPrimary)
                     }
                 }
 
@@ -161,17 +163,18 @@ fun GoHikeScreen(
                 Spacer(modifier = Modifier.height(32.dp))
 
                 // --- SEKSI RENCANA PENDAKIAN (DINAMIS) ---
-                if (plannedAdventures.isNotEmpty()) {
+                val activePlans = plannedAdventures.filter { it.status == "PLANNED" }
+                if (activePlans.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Rencana Anda", color = textColorPrimary, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                        Text("${plannedAdventures.size} Rencana", color = accentGreen, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        Text("${activePlans.size} Rencana", color = accentGreen, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     }
 
-                    plannedAdventures.forEach { adventure ->
+                    activePlans.forEach { adventure ->
                         PlannedAdventureCard(
                             adventure = adventure,
                             bgColor = cardBgColor,
@@ -185,7 +188,7 @@ fun GoHikeScreen(
                     Spacer(modifier = Modifier.height(20.dp))
                 }
 
-                // --- RINGKASAN AKTIVITAS ---
+                // --- RINGKASAN AKTIVITAS KESELURUHAN ---
                 Text(
                     text = "Ringkasan Aktivitas",
                     color = textColorPrimary,
@@ -194,14 +197,15 @@ fun GoHikeScreen(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
                 )
 
+                // Baris 1: Jarak & Durasi
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     StatCard(
                         icon = Icons.AutoMirrored.Filled.DirectionsWalk,
-                        label = "Total Jarak",
-                        value = "0 km",
+                        label = "Jarak",
+                        value = totalKm,
                         bgColor = cardBgColor,
                         borderColor = cardBorder,
                         iconTint = iconColor,
@@ -211,8 +215,38 @@ fun GoHikeScreen(
                     Spacer(modifier = Modifier.width(16.dp))
                     StatCard(
                         icon = Icons.Default.Timer,
-                        label = "Durasi",
-                        value = "0 Jam",
+                        label = "Waktu",
+                        value = formattedDuration,
+                        bgColor = cardBgColor,
+                        borderColor = cardBorder,
+                        iconTint = iconColor,
+                        textColor = textColorPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Baris 2: Kalori & Langkah
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    StatCard(
+                        icon = Icons.Default.LocalFireDepartment, // Ikon api
+                        label = "Kalori",
+                        value = totalKaloriFormat,
+                        bgColor = cardBgColor,
+                        borderColor = cardBorder,
+                        iconTint = Color.Red.copy(alpha = 0.8f),
+                        textColor = textColorPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    StatCard(
+                        icon = Icons.AutoMirrored.Filled.DirectionsWalk, // Ikon langkah
+                        label = "Langkah",
+                        value = totalLangkahFormat,
                         bgColor = cardBgColor,
                         borderColor = cardBorder,
                         iconTint = iconColor,
@@ -224,7 +258,6 @@ fun GoHikeScreen(
         }
     }
 }
-
 
 @Composable
 fun PlannedAdventureCard(
@@ -309,7 +342,7 @@ fun StatCard(
         border = borderColor
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(16.dp), // Dikurangi sedikit agar muat 4 card
             horizontalAlignment = Alignment.Start
         ) {
             Icon(
@@ -318,12 +351,12 @@ fun StatCard(
                 tint = iconTint,
                 modifier = Modifier.size(32.dp)
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = value,
                 color = textColor,
                 fontWeight = FontWeight.Bold,
-                fontSize = 24.sp
+                fontSize = 20.sp // Sedikit dikecilkan agar tidak terpotong
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(

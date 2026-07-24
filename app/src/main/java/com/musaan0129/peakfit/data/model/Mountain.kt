@@ -4,9 +4,19 @@ import com.google.firebase.firestore.PropertyName
 import com.google.firebase.firestore.IgnoreExtraProperties
 
 @IgnoreExtraProperties
+data class MountainDetail(
+    var name: String = "",
+    var type: String = "",
+    var description: String = "",
+
+    @get:PropertyName("cover_image_url")
+    @set:PropertyName("cover_image_url")
+    var coverImageUrl: String = ""
+)
+
+@IgnoreExtraProperties
 data class Mountain(
     var id: String = "",
-
     var name: String = "",
     var province: String = "",
     var description: String = "",
@@ -21,5 +31,7 @@ data class Mountain(
 
     @get:PropertyName("cover_image_url")
     @set:PropertyName("cover_image_url")
-    var coverImageUrl: String = ""
+    var coverImageUrl: String = "",
+
+    var details: List<MountainDetail> = emptyList()
 )

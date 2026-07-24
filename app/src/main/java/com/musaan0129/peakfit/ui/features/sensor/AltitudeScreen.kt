@@ -1,4 +1,4 @@
-package com.musaan0129.peakfit.ui.features.altitude
+package com.musaan0129.peakfit.ui.features.sensor
 
 import android.Manifest
 import android.content.pm.PackageManager

@@ -4,6 +4,9 @@ import android.os.Build
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -13,8 +16,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import com.musaan0129.peakfit.ui.features.altitude.TestAltitudeScreen
-import com.musaan0129.peakfit.ui.features.calories.CaloriesScreen
+import com.musaan0129.peakfit.ui.features.sensor.TestAltitudeScreen
+import com.musaan0129.peakfit.ui.features.achievement.CaloriesScreen
 import com.musaan0129.peakfit.ui.features.equipment.HikingEquipmentScreen
 import com.musaan0129.peakfit.ui.features.gohike.AdventureViewModel
 import com.musaan0129.peakfit.ui.features.gohike.GoHikeScreen
@@ -24,6 +27,7 @@ import com.musaan0129.peakfit.ui.features.map.MainViewModel
 import com.musaan0129.peakfit.ui.features.map.MapScreen
 import com.musaan0129.peakfit.ui.features.profile.AppViewModel
 import com.musaan0129.peakfit.ui.features.profile.EditProfileScreen
+//import com.musaan0129.peakfit.ui.features.profile.EditProfileScreen
 import com.musaan0129.peakfit.ui.features.profile.ProfileScreen
 
 @RequiresApi(Build.VERSION_CODES.Q)
@@ -107,6 +111,8 @@ fun AppNavGraph(
         }
 
 
+// ... (Kode sebelumnya tetap sama sampai blok composable NewAdventure) ...
+
         composable(
             route = NavRoutes.HikingEquipment.route + "/{mountainId}/{mountainName}",
             arguments = listOf(
@@ -114,7 +120,6 @@ fun AppNavGraph(
                 navArgument("mountainName") { type = NavType.StringType }
             )
         ) { backStackEntry ->
-            val context = LocalContext.current
             val mountainId = backStackEntry.arguments?.getString("mountainId")
             val mountainName = backStackEntry.arguments?.getString("mountainName")
 
@@ -122,33 +127,74 @@ fun AppNavGraph(
                 mountainId = mountainId,
                 mountainName = mountainName,
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToHome = {
-                    navController.popBackStack(NavRoutes.GoHike.route, inclusive = false)
-                },
-                onNavigateToMap = {
-                    Toast.makeText(context, "Membuka Peta...", Toast.LENGTH_SHORT).show()
+                onNavigateToPlanHike = { mId, mName ->
+                    // Arahkan ke layar cuaca & jadwal
+                    navController.navigate("plan_hike/$mId/$mName")
+                }
+            )
+        }
+        composable(
+            route = "plan_hike/{mountainId}/{mountainName}",
+            arguments = listOf(
+                navArgument("mountainId") { type = NavType.StringType },
+                navArgument("mountainName") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val context = LocalContext.current
+            val mountainId = backStackEntry.arguments?.getString("mountainId") ?: ""
+            val mountainName = backStackEntry.arguments?.getString("mountainName") ?: ""
 
-                    // CARI GUNUNG DAN SIAPKAN PETA UNTUK PENDAKIAN MENDADAK
-                    val selectedMountain = mainViewModel.mountains.value.find { it.id == mountainId }
-                    if (selectedMountain != null) {
-                        mainViewModel.selectAndLoadMountain(selectedMountain)
-                    }
+            val adventureViewModel: AdventureViewModel = viewModel()
+            val weatherViewModel: com.musaan0129.peakfit.ui.features.weather.WeatherViewModel = viewModel()
 
-                    // KOREKSI: Tambahkan "/new" karena rute MapScreen sekarang wajib ada path ID
-                    navController.navigate(NavRoutes.Map.route + "/new") {
-                        popUpTo(NavRoutes.GoHike.route) { inclusive = false }
+            val weatherState by weatherViewModel.weatherState.collectAsState()
+            val mountains by mainViewModel.mountains.collectAsState()
+            val selectedMountain = mountains.find { it.id == mountainId }
+
+            LaunchedEffect(selectedMountain) {
+                if (selectedMountain != null && weatherState is com.musaan0129.peakfit.ui.features.weather.WeatherUiState.Idle) {
+                    weatherViewModel.fetchWeatherForLocation(selectedMountain.startLat, selectedMountain.startLon)
+                }
+            }
+
+            com.musaan0129.peakfit.ui.features.gohike.PlanHikeScreen(
+                mountainName = mountainName,
+                weatherState = weatherState,
+                onConfirmHike = { selectedDateMillis ->
+                    if (selectedDateMillis == null) {
+                        Toast.makeText(context, "Membuka Peta...", Toast.LENGTH_SHORT).show()
+                        if (selectedMountain != null) {
+                            mainViewModel.selectAndLoadMountain(selectedMountain)
+                        }
+                        navController.navigate(NavRoutes.Map.route + "/new") {
+                            popUpTo(NavRoutes.GoHike.route) { inclusive = false }
+                        }
+                    } else {
+                        adventureViewModel.savePlannedAdventure(
+                            mountainId = mountainId,
+                            mountainName = mountainName,
+                            plannedDateMillis = selectedDateMillis,
+                            onComplete = {}
+                        )
+                        Toast.makeText(context, "Rencana pendakian tersimpan!", Toast.LENGTH_SHORT).show()
+                        navController.popBackStack(NavRoutes.GoHike.route, inclusive = false)
                     }
                 }
             )
         }
-
 
         composable(route = NavRoutes.ListAdventure.route) {
             ListAdventureScreen()
         }
 
         composable(route = NavRoutes.CaloriesScreen.route) {
-            CaloriesScreen()
+            val appViewModel: AppViewModel = viewModel()
+            val adventureViewModel: AdventureViewModel = viewModel()
+
+            CaloriesScreen(
+                appViewModel = appViewModel,
+                adventureViewModel = adventureViewModel
+            )
         }
 
         composable(route = NavRoutes.Profile.route) {

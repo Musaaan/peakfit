@@ -16,11 +16,19 @@ import com.musaan0129.peakfit.data.source.dummy.campingEquipmentList
 import com.musaan0129.peakfit.data.source.dummy.tektokEquipmentList
 import com.musaan0129.peakfit.util.LocationUtils
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+// Data class baru untuk menampung seluruh ringkasan statistik
+data class RingkasanStats(
+    val distanceMeters: Double = 0.0,
+    val durationSeconds: Long = 0L,
+    val caloriesBurned: Int = 0,
+    val steps: Int = 0
+)
 
 class AdventureViewModel : ViewModel() {
 
-    // --- KOREKSI: Properti Rencana dipindah ke dalam class ---
     private val _plannedAdventures = MutableStateFlow<List<Adventure>>(emptyList())
     val plannedAdventures = _plannedAdventures.asStateFlow()
 
@@ -42,12 +50,42 @@ class AdventureViewModel : ViewModel() {
     private var locationCallback: LocationCallback? = null
     private var locationUtils: LocationUtils? = null
 
+    // State flow baru menggunakan data class RingkasanStats
+    private val _totalStats = MutableStateFlow(RingkasanStats())
+    val totalStats: StateFlow<RingkasanStats> = _totalStats.asStateFlow()
+
     init {
-        // Panggil saat ViewModel dibuat (sekarang ada di dalam class)
         fetchPlannedAdventures()
+        fetchTotalRingkasanStatistik() // Memuat total statistik saat ViewModel dibuat
     }
 
-    // --- KOREKSI: Fungsi ini dipindah ke dalam class ---
+    private fun fetchTotalRingkasanStatistik() {
+        val userId = auth.currentUser?.uid ?: return
+
+        // Kita listen ke perubahan collection activities untuk mengkalkulasi ulang
+        db.collection("users").document(userId).collection("activities")
+            .whereEqualTo("status", "COMPLETED")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    return@addSnapshotListener
+                }
+
+                var totalDist = 0.0
+                var totalDur = 0L
+                var totalCal = 0
+                var totalSteps = 0
+
+                snapshot?.documents?.forEach { doc ->
+                    totalDist += doc.getDouble("distanceMeters") ?: 0.0
+                    totalDur += doc.getLong("durationSeconds") ?: 0L
+                    totalCal += doc.getLong("caloriesBurned")?.toInt() ?: 0
+                    totalSteps += doc.getLong("steps")?.toInt() ?: 0
+                }
+
+                _totalStats.value = RingkasanStats(totalDist, totalDur, totalCal, totalSteps)
+            }
+    }
+
     private fun fetchPlannedAdventures() {
         val userId = auth.currentUser?.uid ?: return
         db.collection("users").document(userId).collection("activities")
@@ -89,7 +127,8 @@ class AdventureViewModel : ViewModel() {
                 "caloriesBurned" to 0,
                 "durationSeconds" to 0,
                 "steps" to 0,
-                "isFinished" to false
+                "isFinished" to false,
+                "status" to "ACTIVE" // Status diubah agar berbeda dengan PLANNED/COMPLETED
             )
 
             db.collection("users").document(userId)
@@ -149,7 +188,10 @@ class AdventureViewModel : ViewModel() {
         if(userId != null && activityId != null) {
             db.collection("users").document(userId)
                 .collection("activities").document(activityId)
-                .update("isFinished", true)
+                .update(
+                    "isFinished", true,
+                    "status", "COMPLETED" // Update status agar dihitung di total ringkasan
+                )
         }
     }
 
@@ -179,10 +221,10 @@ class AdventureViewModel : ViewModel() {
     }
 
     fun validateEquipment(): Boolean {
-        if (isCampingMode) {
-            return _currentEquipment.filter { it.isEssential }.all { it.isChecked }
+        return if (isCampingMode) {
+            _currentEquipment.filter { it.isEssential }.all { it.isChecked }
         } else {
-            return _currentEquipment.filter { it.isEssential }.all { it.isChecked }
+            _currentEquipment.filter { it.isEssential }.all { it.isChecked }
         }
     }
 

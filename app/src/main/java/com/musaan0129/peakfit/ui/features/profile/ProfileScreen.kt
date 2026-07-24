@@ -1,7 +1,9 @@
 package com.musaan0129.peakfit.ui.features.profile
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +29,14 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -41,8 +45,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -89,155 +95,192 @@ fun ProfileScreen(
         }
     }
 
-    Column(
+    // --- SISTEM TEMA PEAK FIT ---
+    val isDark = isSystemInDarkTheme()
+    val bgTop = if (isDark) Color(0xFF1B3B2A) else Color(0xFFC8E6C9)
+    val bgBottom = if (isDark) Color(0xFF121212) else Color(0xFFF5F5F5)
+    val textColorPrimary = if (isDark) Color.White else Color(0xFF1A1A1A)
+    val textColorSecondary = if (isDark) Color.White.copy(alpha = 0.7f) else Color.DarkGray
+    val cardBgColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.6f)
+    val cardBorder = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.1f) else Color.White)
+    val accentGreen = if (isDark) Color(0xFF4CAF50) else Color(0xFF2E7D32)
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF4F4F8))
-            .padding(16.dp)
-            .verticalScroll(scrollState)
+            .background(brush = Brush.verticalGradient(colors = listOf(bgTop, bgBottom)))
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .padding(horizontal = 24.dp)
+                .verticalScroll(scrollState),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            IconButton(onClick = { navController.popBackStack() }) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    modifier = Modifier.size(28.dp)
+            // --- HEADER (Top Bar) ---
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp, bottom = 24.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { navController.popBackStack() }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = textColorPrimary,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+                Text(
+                    text = "Profil Anda",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColorPrimary,
+                    modifier = Modifier.padding(start = 8.dp)
                 )
             }
-            Text(
-                text = "PeakFit Profile",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp)
-            )
-        }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
-        ) {
-            Row(
-                modifier = Modifier.padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically
+            // --- BAGIAN FOTO & INFO UTAMA (Centered) ---
+            Box(
+                modifier = Modifier
+                    .size(120.dp)
+                    .clip(CircleShape)
+                    .background(cardBgColor)
+                    .padding(4.dp) // Memberikan efek border luar
             ) {
                 AsyncImage(
                     model = photoUrl,
                     contentDescription = "Foto Profil",
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(70.dp)
+                        .fillMaxSize()
                         .clip(CircleShape)
                         .background(Color.LightGray)
                 )
+            }
 
-                Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-                Column {
-                    Text(name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(email, fontSize = 14.sp, color = Color.Gray)
+            Text(
+                text = name,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = textColorPrimary
+            )
+            Text(
+                text = email,
+                fontSize = 14.sp,
+                color = textColorSecondary
+            )
 
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Box(
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Badge Status/Tier
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accentGreen.copy(alpha = 0.2f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.WorkspacePremium,
+                    contentDescription = null,
+                    tint = accentGreen,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = tier,
+                    fontSize = 14.sp,
+                    color = accentGreen,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            // --- DETAIL PENDAKI (LIST) ---
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                border = cardBorder,
+                colors = CardDefaults.cardColors(containerColor = cardBgColor)
+            ) {
+                Column(modifier = Modifier.padding(24.dp).fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFFE3F2FD))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(tier, fontSize = 12.sp, color = Color(0xFF1976D2), fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Informasi Akun",
+                            fontWeight = FontWeight.Bold,
+                            color = textColorPrimary,
+                            fontSize = 18.sp
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(accentGreen.copy(alpha = 0.2f))
+                                .clickable { navController.navigate(NavRoutes.EditProfile.route) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "Edit",
+                                color = accentGreen,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp
+                            )
+                        }
                     }
+
+                    DetailItem(Icons.Default.Person, "Nama Lengkap", name, textColorPrimary, textColorSecondary, accentGreen)
+                    DetailItem(Icons.Default.Email, "Email", email, textColorPrimary, textColorSecondary, accentGreen)
+                    DetailItem(Icons.Default.DateRange, "Bergabung sejak", joinDate, textColorPrimary, textColorSecondary, accentGreen)
+                    DetailItem(Icons.AutoMirrored.Filled.TrendingUp, "Status Saat Ini", tier, textColorPrimary, textColorSecondary, accentGreen)
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(40.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StatCard(
-                icon = Icons.AutoMirrored.Filled.DirectionsWalk,
-                title = "Total Mendaki",
-                value = "$totalHikes Kali",
-                onClick = { navController.navigate(NavRoutes.ListAdventure.route) }
-            )
-
-            StatCard(
-                icon = Icons.Default.Terrain,
-                title = "Jarak Tempuh",
-                value = "$totalDistance km"
-            )
-
-            StatCard(
-                icon = Icons.Default.LocalFireDepartment,
-                title = "Kalori",
-                value = "---"
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
-        ) {
-            Column(modifier = Modifier.padding(20.dp).fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Detail Pendaki", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFE3F2FD))
-                            .clickable { navController.navigate(NavRoutes.EditProfile.route) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text("Edit", color = Color(0xFF1976D2), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            // --- TOMBOL KELUAR & RESTORE ---
+            Button(
+                onClick = {
+                    AuthUI.getInstance().signOut(context).addOnCompleteListener {
+                        // Handle sign out completion
                     }
-                }
-
-                DetailItem(Icons.Default.Person, "Nama Lengkap", name)
-                DetailItem(Icons.Default.Email, "Email", email)
-                DetailItem(Icons.Default.DateRange, "Mendaki sejak", joinDate)
-                DetailItem(Icons.AutoMirrored.Filled.TrendingUp, "Status", tier)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(55.dp),
+                shape = CircleShape, // Gunakan rounded penuh mengikuti GoHikeScreen
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+            ) {
+                Text("Keluar Akun", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
-        }
 
-        Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(16.dp))
 
-        Button(
-            onClick = {
-                AuthUI.getInstance().signOut(context).addOnCompleteListener {
+//            Button(
+//                onClick = { appViewModel.restoreMountainData() },
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .height(55.dp),
+//                shape = CircleShape,
+//                colors = ButtonDefaults.buttonColors(containerColor = cardBgColor),
+//                border = cardBorder
+//            ) {
+//                Text("Restore Data Gunung", color = textColorPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+//            }
 
-                }
-            },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
-        ) {
-            Text("KELUAR", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-        // ... di dalam ProfileScreen.kt (tepat di bawah tombol KELUAR) ...
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { appViewModel.restoreMountainData() },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
-        ) {
-            Text("RESTORE DATA GUNUNG", color = Color.White, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }
@@ -248,48 +291,90 @@ fun StatCard(
     icon: ImageVector,
     title: String,
     value: String,
+    cardBgColor: Color,
+    cardBorder: BorderStroke,
+    textColorPrimary: Color,
+    textColorSecondary: Color,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        modifier = Modifier
-            .width(110.dp)
-            .aspectRatio(1f)
+        shape = RoundedCornerShape(20.dp),
+        border = cardBorder,
+        colors = CardDefaults.cardColors(containerColor = cardBgColor),
+        modifier = modifier
+            .aspectRatio(0.9f) // Sedikit lebih tinggi agar teks tidak berdesakan
             .let {
                 if (onClick != null) it.clickable { onClick() } else it
             }
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(8.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(32.dp), tint = Color(0xFF1976D2))
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(title, fontSize = 12.sp, color = Color.Gray)
-            Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(accentColor.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = accentColor)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = value,
+                fontSize = 15.sp,
+                color = textColorPrimary,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = title,
+                fontSize = 12.sp,
+                color = textColorSecondary,
+                maxLines = 1
+            )
         }
     }
 }
 
 @Composable
-fun DetailItem(icon: ImageVector, title: String, value: String) {
+fun DetailItem(
+    icon: ImageVector,
+    title: String,
+    value: String,
+    textColorPrimary: Color,
+    textColorSecondary: Color,
+    accentColor: Color
+) {
     Row(
-        modifier = Modifier.padding(vertical = 10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, Modifier.size(24.dp), tint = Color.Gray)
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(Color.Transparent), // Optional transparent bg for icon
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = accentColor)
+        }
         Spacer(modifier = Modifier.width(16.dp))
         Column {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(value, fontSize = 14.sp, color = Color.DarkGray)
+            Text(text = title, color = textColorSecondary, fontSize = 13.sp)
+            Text(text = value, color = textColorPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
     }
 }
-
-
-
 
 @Preview(showBackground = true, name = "Profile Screen Preview")
 @Composable

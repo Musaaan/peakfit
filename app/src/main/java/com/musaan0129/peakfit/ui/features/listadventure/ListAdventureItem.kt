@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.musaan0129.peakfit.data.model.Adventure
 import com.musaan0129.peakfit.data.model.AdventureType
+import com.musaan0129.peakfit.ui.features.equipment.CoralOrange
+import com.musaan0129.peakfit.ui.features.equipment.EmeraldHighlight
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
