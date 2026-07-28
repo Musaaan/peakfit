@@ -206,7 +206,7 @@ fun PlanHikeScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
             ) {
                 Text(
-                    text = if (selectedDateMillis == null) "LANJUTKAN KE PETA" else "SIMPAN JADWAL",
+                    text = if (selectedDateMillis == null) "LANJUTKAN KE PERALATAN" else "SIMPAN JADWAL",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White

@@ -3,53 +3,23 @@ package com.musaan0129.peakfit.ui.features.map
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Height
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,15 +37,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
+import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import com.google.accompanist.permissions.rememberPermissionState
-import com.google.android.gms.location.LocationCallback
-import com.google.android.gms.location.LocationRequest
-import com.google.android.gms.location.LocationResult
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import com.musaan0129.peakfit.data.model.MountainDetail
+import com.musaan0129.peakfit.ui.features.profile.AppViewModel
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
@@ -83,22 +51,12 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
-import org.maplibre.android.style.layers.CircleLayer
-import org.maplibre.android.style.layers.LineLayer
-import org.maplibre.android.style.layers.Property
-import org.maplibre.android.style.layers.PropertyFactory
-import org.maplibre.android.style.layers.RasterLayer
+import org.maplibre.android.style.layers.*
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.android.style.sources.TileSet
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
-import android.os.VibrationEffect
-import android.os.Vibrator
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.AlertDialog
-import com.google.accompanist.permissions.rememberMultiplePermissionsState
 
 data class MapPointInfo(
     val name: String,
@@ -109,36 +67,59 @@ data class MapPointInfo(
 @Composable
 fun MapScreen(
     viewModel: MainViewModel,
+    appViewModel: AppViewModel = viewModel(),
     adventureId: String?,
-    modifier: Modifier = Modifier,
+        modifier: Modifier = Modifier,
+    onNavigateBack: () -> Unit = {}, // Callback untuk tombol kembali jika belum mulai mendaki
     onFinished: () -> Unit
 ) {
+    val beratBadan by appViewModel.beratBadan.collectAsState()
+    val bebanBawaan by appViewModel.bebanBawaan.collectAsState()
+
     val mapUiState by viewModel.mapUiState.collectAsState()
     val isTracking by viewModel.isTracking.collectAsState()
     val currentMountain by viewModel.currentSelectedMountain.collectAsState()
 
     var isPaused by remember { mutableStateOf(false) }
-    var recenterTrigger by remember { mutableStateOf(0L) }
-
-    // Tambahkan state ini untuk kontrol dialog legenda
+    var recenterTrigger by remember { mutableLongStateOf(0L) }
     var showLegendDialog by remember { mutableStateOf(false) }
 
     val userPath by viewModel.userPath.collectAsState()
     val currentLocation by viewModel.currentLocation.collectAsState()
     val currentAltitude by viewModel.currentAltitude.collectAsState()
+    val currentHeartRate by viewModel.currentHeartRate.collectAsState()
+    val hrConnectionState by viewModel.hrConnectionState.collectAsState()
+
+    val isOffRouteAlert by viewModel.isOffRouteAlert.collectAsState()
+    val autoStopTrigger by viewModel.autoStopTrigger.collectAsState()
+
+    // --- STATE NAVIGASI DINAMIS ---
+    val isNavigationActive by viewModel.isNavigationActive.collectAsState(initial = false)
+    val nextDestinationName by viewModel.nextDestinationName.collectAsState(initial = "")
+    val remainingDistance by viewModel.remainingDistance.collectAsState(initial = 0.0)
+    val navigationBearing by viewModel.navigationBearing.collectAsState(initial = 0f)
 
     val locationPermissionState = rememberPermissionState(Manifest.permission.ACCESS_FINE_LOCATION)
     val context = LocalContext.current
-    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
+    val vibrator = remember { context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator }
+
+    LaunchedEffect(autoStopTrigger) {
+        if (autoStopTrigger) {
+            Toast.makeText(
+                context,
+                "Selamat! Anda telah mencapai titik puncak. Pendakian otomatis diselesaikan dan disimpan.",
+                Toast.LENGTH_LONG
+            ).show()
+
+            // Hentikan tracking dan simpan kalori
+            viewModel.stopTracking(beratBadan = beratBadan, bebanTas = bebanBawaan)
+            isPaused = false
+            onFinished() // Navigasi keluar dari halaman peta
+        }
+    }
 
     var selectedDetail by remember { mutableStateOf<MountainDetail?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    val isOffRouteAlert by viewModel.isOffRouteAlert.collectAsState()
-    val vibrator = remember { context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator }
-
-    val currentHeartRate by viewModel.currentHeartRate.collectAsState()
-    val hrConnectionState by viewModel.hrConnectionState.collectAsState()
 
     val blePermissionState = rememberMultiplePermissionsState(
         permissions = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -147,6 +128,17 @@ fun MapScreen(
             listOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
     )
+
+    // --- CEGAT TOMBOL KEMBALI HP ---
+    BackHandler(enabled = true) {
+        if (isTracking) {
+            // Terkunci jika sedang mendaki
+            Toast.makeText(context, "Selesaikan pendakian terlebih dahulu dengan menahan tombol 'TAHAN SELESAI'.", Toast.LENGTH_SHORT).show()
+        } else {
+            // Bisa kembali jika belum menekan "Mulai Pendakian"
+            onNavigateBack()
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (!locationPermissionState.status.isGranted) {
@@ -172,46 +164,6 @@ fun MapScreen(
         onDispose { vibrator.cancel() }
     }
 
-    val isActivelyTracking = isTracking && !isPaused
-
-    DisposableEffect(isActivelyTracking) {
-        var locationCallback: LocationCallback? = null
-
-        if (isActivelyTracking && locationPermissionState.status.isGranted) {
-            val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000L)
-                .setMinUpdateDistanceMeters(2f)
-                .build()
-
-            locationCallback = object : LocationCallback() {
-                override fun onLocationResult(result: LocationResult) {
-                    for (location in result.locations) {
-                        viewModel.updateLocation(
-                            lat = location.latitude,
-                            lon = location.longitude,
-                            altitude = location.altitude
-                        )
-                    }
-                }
-            }
-
-            try {
-                fusedLocationClient.requestLocationUpdates(
-                    locationRequest,
-                    locationCallback,
-                    Looper.getMainLooper()
-                )
-            } catch (e: SecurityException) {
-                Log.e("MapScreen", "Gagal mendapat lokasi: ${e.message}")
-            }
-        }
-
-        onDispose {
-            locationCallback?.let {
-                fusedLocationClient.removeLocationUpdates(it)
-            }
-        }
-    }
-
     when (val state = mapUiState) {
         is MapUiState.Loading -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -220,6 +172,7 @@ fun MapScreen(
         }
         is MapUiState.Ready -> {
             Box(modifier = Modifier.fillMaxSize()) {
+
                 // 1. KOMPONEN PETA UTAMA
                 MapLibreScreen(
                     mbtilesPath = state.path,
@@ -243,60 +196,47 @@ fun MapScreen(
                     }
                 )
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 32.dp, start = 16.dp, end = 16.dp)
-                ) {
-                    if (isTracking) {
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .clip(RoundedCornerShape(50)) // Bentuk Pil (Kapsul)
-                                .background(Color.White.copy(alpha = 0.9f))
-                                .clickable {
-                                    if (blePermissionState.allPermissionsGranted) {
-                                        viewModel.connectHeartRateSensor()
-                                    } else {
-                                        blePermissionState.launchMultiplePermissionRequest()
-                                    }
-                                }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            // Bagian Ketinggian
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Height, contentDescription = null, tint = Color.Blue, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "${currentAltitude.toInt()} m",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.sp
-                                )
-                            }
-
-                            // Garis Pemisah
-                            Box(modifier = Modifier.width(1.dp).height(20.dp).background(Color.LightGray))
-
-                            // Bagian Heart Rate
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Favorite, contentDescription = null, tint = Color.Red, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = if (currentHeartRate > 0) "$currentHeartRate" else "--",
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.sp
-                                    )
-                                    if (hrConnectionState != "Terhubung") {
-                                        Text(text = hrConnectionState, fontSize = 8.sp, color = Color.Gray)
-                                    }
-                                }
-                            }
+                // 2. OVERLAY ATAS (NAVIGASI & SENSOR)
+                if (isTracking) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 32.dp, start = 16.dp, end = 16.dp)
+                            .align(Alignment.TopCenter),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        // KIRI: Banner Navigasi (Hanya muncul jika tombol navigasi diklik)
+                        if (isNavigationActive) {
+                            ActiveNavigationBanner(
+                                nextDestinationName = nextDestinationName,
+                                remainingDistance = remainingDistance,
+                                bearingAngle = navigationBearing,
+                                modifier = Modifier.weight(1f) // Mengambil sisa ruang di kiri
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                        } else {
+                            // Kosongkan sisi kiri agar panel Telemetri tetap berada di kanan
+                            Spacer(modifier = Modifier.weight(1f))
                         }
+
+                        // KANAN: Panel Telemetri
+                        TelemetryPanel(
+                            altitude = currentAltitude,
+                            heartRate = currentHeartRate,
+                            hrConnectionState = hrConnectionState,
+                            onConnectClick = {
+                                if (blePermissionState.allPermissionsGranted) {
+                                    viewModel.connectHeartRateSensor()
+                                } else {
+                                    blePermissionState.launchMultiplePermissionRequest()
+                                }
+                            }
+                        )
                     }
                 }
+
+                // 3. OVERLAY BAWAH (KONTROL PENDAKIAN)
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -304,15 +244,13 @@ fun MapScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
 
-                    // --- BARIS SEJAJAR: LEGENDA (KIRI) & RECENTER (KANAN) ---
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween, // Kunci agar menempel ujung ke ujung
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // KIRI: Tombol Legenda Peta
                         FloatingActionButton(
                             onClick = { showLegendDialog = true },
                             containerColor = Color.White.copy(alpha = 0.9f),
@@ -321,7 +259,6 @@ fun MapScreen(
                             Icon(Icons.Default.Map, contentDescription = "Legenda Peta", tint = Color.DarkGray)
                         }
 
-                        // KANAN: Tombol Kembali ke Lokasi Saya
                         if (locationPermissionState.status.isGranted) {
                             FloatingActionButton(
                                 onClick = { recenterTrigger = System.currentTimeMillis() },
@@ -332,12 +269,10 @@ fun MapScreen(
                                 Icon(Icons.Default.MyLocation, contentDescription = "Kembali ke Lokasi")
                             }
                         } else {
-                            // Spacer bayangan jika GPS belum diizinkan agar tombol Legenda tidak bergeser ke tengah
                             Spacer(modifier = Modifier.size(56.dp))
                         }
                     }
 
-                    // Teks Status Pendakian
                     if (isTracking) {
                         val statusText = if (isPaused) "⏸️ Pendakian Dijeda" else "🔴 Merekam Jejak Pendakian..."
                         val statusColor = if (isPaused) Color(0xFFFFA000) else Color.Black.copy(alpha = 0.6f)
@@ -353,7 +288,6 @@ fun MapScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 
-                    // Tombol Kontrol (Mulai/Jeda/Selesai)
                     if (!isTracking) {
                         Button(
                             onClick = {
@@ -402,7 +336,10 @@ fun MapScreen(
                                     .pointerInput(Unit) {
                                         detectTapGestures(
                                             onLongPress = {
-                                                viewModel.stopTracking()
+                                                viewModel.stopTracking(
+                                                    beratBadan = beratBadan,
+                                                    bebanTas = bebanBawaan
+                                                )
                                                 isPaused = false
                                                 onFinished()
                                             },
@@ -420,18 +357,23 @@ fun MapScreen(
                 }
             }
 
-            // 4. BOTTOM SHEET DETAIL TITIK
             if (selectedDetail != null) {
                 ModalBottomSheet(
                     onDismissRequest = { selectedDetail = null },
                     sheetState = sheetState,
                     containerColor = Color.White
                 ) {
-                    PointDetailBottomSheetContent(detail = selectedDetail!!)
+                    PointDetailBottomSheetContent(
+                        detail = selectedDetail!!,
+                        onStartNavigation = { detail ->
+                            viewModel.startNavigationTo(detail) // Memicu navigasi di ViewModel
+                            selectedDetail = null // Tutup pop-up setelah tombol ditekan
+                        }
+                    )
                 }
             }
 
-            // 5. ALERT DIALOG OFF ROUTE
+            // 5. ALERT DIALOG KELUAR JALUR
             if (isOffRouteAlert) {
                 AlertDialog(
                     onDismissRequest = { /* Kosongkan */ },
@@ -483,6 +425,213 @@ fun MapScreen(
             }
         }
         else -> {}
+    }
+}
+
+// =================================================================
+// KOMPONEN UI PENDUKUNG (DI LUAR FUNGSI MAPSCREEN)
+// =================================================================
+
+@Composable
+fun TelemetryPanel(
+    altitude: Double,
+    heartRate: Int,
+    hrConnectionState: String,
+    onConnectClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.9f))
+            .clickable { onConnectClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Height, contentDescription = null, tint = Color.Blue, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "${altitude.toInt()} mdpl",
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 14.sp,
+                color = Color.DarkGray
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Favorite, contentDescription = null, tint = Color.Red, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Column {
+                Text(
+                    text = if (heartRate > 0) "$heartRate bpm" else "-- bpm",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.sp,
+                    color = Color.DarkGray
+                )
+                if (hrConnectionState != "Terhubung") {
+                    Text(text = hrConnectionState, fontSize = 8.sp, color = Color.Gray)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PointDetailBottomSheetContent(
+    detail: MountainDetail,
+    onStartNavigation: (MountainDetail) -> Unit
+) {
+    val context = LocalContext.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 24.dp, bottom = 48.dp, top = 8.dp)
+    ) {
+        val iconColor = when (detail.type.lowercase()) {
+            "basecamp" -> Color.Blue
+            "puncak" -> Color.Magenta
+            "pos" -> Color(0xFFFBC02D)
+            else -> Color.Gray
+        }
+
+        val typeLabel = when (detail.type.lowercase()) {
+            "basecamp" -> "Titik Awal"
+            "puncak" -> "Titik Tertinggi"
+            else -> "Pos Istirahat"
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(iconColor.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(iconColor))
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = detail.name,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black
+                )
+                Text(text = typeLabel, fontSize = 14.sp, color = Color.Gray)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (detail.coverImageUrl.isNotBlank()) {
+            val imageResId = getDrawableId(context, detail.coverImageUrl)
+            if (imageResId != 0) {
+                Image(
+                    painter = painterResource(id = imageResId),
+                    contentDescription = "Foto ${detail.name}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(12.dp))
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+
+        Text("Informasi Titik", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (detail.distance > 0.0) {
+            val distanceDisplay = if (detail.distance >= 1000) {
+                String.format("%.2f km", detail.distance / 1000)
+            } else {
+                String.format("%.0f m", detail.distance)
+            }
+            Text(
+                text = "Jarak dari titik sebelumnya: $distanceDisplay",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF4CAF50)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+        } else if (detail.type.lowercase() == "basecamp") {
+            Text(
+                text = "Jarak: Titik Awal (0 m)",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF4CAF50)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+
+        Text(
+            text = detail.description,
+            fontSize = 14.sp,
+            color = Color.DarkGray,
+            lineHeight = 22.sp
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Button(
+            onClick = { onStartNavigation(detail) },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2))
+        ) {
+            Text("Jadikan Titik Tujuan", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun MapLegend(modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.9f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HorizontalDivider(modifier = Modifier.padding(bottom = 4.dp))
+            LegendItem(label = "Basecamp") {
+                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(Color.Blue))
+            }
+            LegendItem(label = "Pos Pendakian") {
+                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(Color.Yellow))
+            }
+            LegendItem(label = "Puncak") {
+                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(Color.Magenta))
+            }
+            LegendItem(label = "Rute Gunung") {
+                Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
+                    drawLine(
+                        color = Color(0xFF4CAF50),
+                        start = Offset(0f, size.height / 2),
+                        end = Offset(size.width, size.height / 2),
+                        strokeWidth = 6f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                    )
+                }
+            }
+            LegendItem(label = "Jejak Anda") {
+                Box(modifier = Modifier.size(width = 24.dp, height = 4.dp).background(Color.Blue))
+            }
+        }
+    }
+}
+
+@Composable
+fun LegendItem(label: String, icon: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.width(28.dp), contentAlignment = Alignment.Center) {
+            icon()
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = label, fontSize = 12.sp, color = Color.DarkGray)
     }
 }
 
@@ -662,177 +811,6 @@ private fun loadGeoJsonFromAsset(context: Context, fileName: String): String? {
         context.assets.open(fileName).bufferedReader().use { it.readText() }
     } catch (ex: Exception) {
         null
-    }
-}
-
-@Composable
-fun AltitudeIndicator(altitude: Double, modifier: Modifier = Modifier) {
-    // Fungsi ini dipertahankan secara utuh jika di kemudian hari Anda ingin
-    // memakainya kembali di layar terpisah.
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.9f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "Elevasi",
-                fontSize = 12.sp,
-                color = Color.Gray,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "${altitude.toInt()} mdpl",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.Black
-            )
-        }
-    }
-}
-
-@Composable
-fun MapLegend(modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.9f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp) // Dihapus bayangannya karena masuk ke dalam Dialog
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            HorizontalDivider(modifier = Modifier.padding(bottom = 4.dp))
-
-            LegendItem(label = "Basecamp") {
-                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(Color.Blue))
-            }
-            LegendItem(label = "Pos Pendakian") {
-                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(Color.Yellow))
-            }
-            LegendItem(label = "Puncak") {
-                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(Color.Magenta))
-            }
-            LegendItem(label = "Rute Gunung") {
-                Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
-                    drawLine(
-                        color = Color(0xFF4CAF50),
-                        start = Offset(0f, size.height / 2),
-                        end = Offset(size.width, size.height / 2),
-                        strokeWidth = 6f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                    )
-                }
-            }
-            LegendItem(label = "Jejak Anda") {
-                Box(modifier = Modifier.size(width = 24.dp, height = 4.dp).background(Color.Blue))
-            }
-        }
-    }
-}
-
-@Composable
-fun LegendItem(label: String, icon: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-            icon()
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(text = label, fontSize = 12.sp, color = Color.DarkGray)
-    }
-}
-
-@Composable
-fun PointDetailBottomSheetContent(detail: MountainDetail) {
-    val context = LocalContext.current
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, bottom = 48.dp, top = 8.dp)
-    ) {
-        val iconColor = when (detail.type.lowercase()) {
-            "basecamp" -> Color.Blue
-            "puncak" -> Color.Magenta
-            "pos" -> Color(0xFFFBC02D)
-            else -> Color.Gray
-        }
-
-        val typeLabel = when (detail.type.lowercase()) {
-            "basecamp" -> "Titik Awal"
-            "puncak" -> "Titik Tertinggi"
-            else -> "Pos Istirahat"
-        }
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(iconColor.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(iconColor))
-            }
-            Spacer(modifier = Modifier.width(16.dp))
-            Column {
-                Text(
-                    text = detail.name,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black
-                )
-                Text(
-                    text = typeLabel,
-                    fontSize = 14.sp,
-                    color = Color.Gray
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (detail.coverImageUrl.isNotBlank()) {
-            val imageResId = getDrawableId(context, detail.coverImageUrl)
-
-            if (imageResId != 0) {
-                Image(
-                    painter = painterResource(id = imageResId),
-                    contentDescription = "Foto ${detail.name}",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
-
-        Text("Informasi Titik", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = detail.description,
-            fontSize = 14.sp,
-            color = Color.DarkGray,
-            lineHeight = 22.sp
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Button(
-            onClick = { /* TODO: Aksi navigasi ke titik tertentu */ },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2))
-        ) {
-            Text("Jadikan Titik Tujuan", fontWeight = FontWeight.Bold)
-        }
     }
 }
 

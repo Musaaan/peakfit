@@ -6,16 +6,12 @@ import org.junit.Test
 
 class AdventureViewModelTest {
 
-    // Test 1: Cek apakah saat aplikasi baru buka, status tracking MATI (False)
     @Test
     fun initial_state_is_not_tracking() {
         val viewModel = AdventureViewModel()
-        // Kita harapkan isTracking.value itu false
         assertFalse(viewModel.isTracking)
     }
 
-    // Test 2: Cek logika matematika sederhana (Pengganti formatTime jika private)
-    // Ini memastikan logika konversi detik ke String kita benar
     @Test
     fun time_formatting_logic_is_correct() {
         val totalSeconds = 3665L // 1 Jam, 1 Menit, 5 Detik

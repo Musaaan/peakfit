@@ -3,7 +3,6 @@ package com.musaan0129.peakfit.navigation
 sealed class NavRoutes(val route: String) {
     data object ListAdventure : NavRoutes("list_adventure")
 
-    data object WellcomeScreen : NavRoutes("WelcomeScreen")
     data object GoHike : NavRoutes("go_hike")
     data object CaloriesScreen : NavRoutes("CaloriesScreen")
     data object Profile : NavRoutes("profile")

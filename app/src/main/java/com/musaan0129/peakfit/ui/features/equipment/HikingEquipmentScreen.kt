@@ -5,8 +5,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,15 +24,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.musaan0129.peakfit.data.model.EquipmentItem
 import com.musaan0129.peakfit.ui.features.gohike.AdventureViewModel
+import com.musaan0129.peakfit.ui.features.profile.AppViewModel // Pastikan ini di-import
 
-// --- Palet Warna Kustom ---
 val CoralOrange = Color(0xFFFF6B35)
 val GlassSurfaceDark = Color(0xFF2D372E).copy(alpha = 0.7f)
 val GlassSurfaceLight = Color(0xFFF0F4F1).copy(alpha = 0.8f)
@@ -39,26 +42,32 @@ val EmeraldHighlight = Color(0xFF2A9D8F)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HikingEquipmentScreen(
-    mountainId: String?,
     mountainName: String?,
+    adventureId: String? = null,
+    isPlanningMode: Boolean,
     onNavigateBack: () -> Unit,
-    onNavigateToPlanHike: (String, String) -> Unit, // Callback baru untuk ke layar cuaca
-    viewModel: AdventureViewModel = viewModel()
+    onSavePlan: () -> Unit,
+    onStartHike: () -> Unit,
+    adventureViewModel: AdventureViewModel = viewModel(),
+    appViewModel: AppViewModel = viewModel()
 ) {
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
-        if (viewModel.currentEquipment.isEmpty()) {
-            viewModel.loadEquipmentForMountain()
+        if (adventureViewModel.currentEquipment.isEmpty()) {
+            adventureViewModel.loadEquipmentForAdventure(adventureId, isPlanningMode)
         }
     }
 
-    val equipmentList = viewModel.currentEquipment
+    val equipmentList = adventureViewModel.currentEquipment
     val essentialItems = equipmentList.filter { it.isEssential }
     val optionalItems = equipmentList.filter { !it.isEssential }
-    val isCamping = viewModel.isCampingMode
+    val isCamping = adventureViewModel.isCampingMode
 
-    val isSystemInDarkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+    // --- KALKULASI OTOMATIS BEBAN BAWAAN ---
+    val totalWeight = equipmentList.filter { it.isChecked }.sumOf { it.weightKg }
+
+    val isSystemInDarkTheme = isSystemInDarkTheme()
     val surfaceColor = if (isSystemInDarkTheme) GlassSurfaceDark else GlassSurfaceLight
     val textColor = if (isSystemInDarkTheme) Color.White else Color.Black
     val dividerColor = if (isSystemInDarkTheme) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.1f)
@@ -76,40 +85,67 @@ fun HikingEquipmentScreen(
             )
         },
         bottomBar = {
-            Surface(color = Color.Transparent, modifier = Modifier.padding(16.dp)) {
-                Button(
-                    onClick = {
-                        if (viewModel.validateEquipment()) {
-                            // Validasi berhasil, langsung lempar ke layar jadwal & cuaca
-                            onNavigateToPlanHike(mountainId ?: "unknown", mountainName ?: "Pendakian")
-                        } else {
-                            val message = if (isCamping) "Semua peralatan wajib camping harus dibawa!" else "Peralatan wajib tek-tok belum lengkap."
-                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralOrange)
-                ) {
-                    Text(
-                        text = "LANJUTKAN KE INFO CUACA",
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
+            Surface(
+                color = if (isSystemInDarkTheme) Color(0xFF121212) else Color.White,
+                shadowElevation = 8.dp
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    // Indikator Berat Total
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Estimasi Beban Tas:", style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
+                        Text(String.format("%.1f Kg", totalWeight), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = textColor)
+                    }
+
+                    // Logika Tombol Tergantung Flow (Rencana vs Mendaki)
+                    Button(
+                        onClick = {
+                            // Update beban bawaan ke profil secara otomatis setiap kali menekan tombol ini
+                            val currentTinggi = appViewModel.tinggiBadan.value
+                            val currentBerat = appViewModel.beratBadan.value
+                            appViewModel.updatePhysicalProfile(currentBerat, currentTinggi, totalWeight) {}
+
+                            if (isPlanningMode) {
+                                // Jika mode Rencana, BISA SIMPAN meskipun belum centang semua
+                                onSavePlan()
+                                Toast.makeText(context, "Rencana Tersimpan!", Toast.LENGTH_SHORT).show()
+                            } else {
+                                // Jika mode Langsung Mendaki / Lanjut dari rencana, VALIDASI KETAT
+                                if (adventureViewModel.validateEquipment()) {
+                                    onStartHike()
+                                } else {
+                                    val message = if (isCamping) "Peralatan wajib camping belum lengkap!" else "Peralatan wajib tek-tok belum lengkap!"
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (isPlanningMode) EmeraldHighlight else CoralOrange)
+                    ) {
+                        Text(
+                            text = if (isPlanningMode) "SIMPAN RENCANA" else "SIAP MENDAKI",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                    }
                 }
             }
         }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.padding(innerPadding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     Text(mountainName ?: "Pilih Destinasi", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), color = textColor)
                     Spacer(Modifier.height(4.dp))
-                    Text("Sesuaikan bawaan dengan mode pendakian Anda.", style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
+                    Text("Peralatan yang dicentang akan otomatis masuk ke perhitungan Kalori.", style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
                     Spacer(Modifier.height(24.dp))
 
                     Row(
@@ -119,10 +155,10 @@ fun HikingEquipmentScreen(
                         val tektokBgColor by animateColorAsState(if (!isCamping) EmeraldHighlight else Color.Transparent, label = "tektok")
                         val campingBgColor by animateColorAsState(if (isCamping) EmeraldHighlight else Color.Transparent, label = "camping")
 
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(tektokBgColor).clickable { viewModel.setTripMode(false) }, contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(tektokBgColor).clickable { adventureViewModel.setTripMode(false) }, contentAlignment = Alignment.Center) {
                             Text("Tek-Tok (1 Hari)", color = if (!isCamping) Color.White else Color.Gray, fontWeight = FontWeight.Bold)
                         }
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(campingBgColor).clickable { viewModel.setTripMode(true) }, contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(campingBgColor).clickable { adventureViewModel.setTripMode(true) }, contentAlignment = Alignment.Center) {
                             Text("Camping (Inap)", color = if (isCamping) Color.White else Color.Gray, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -135,7 +171,7 @@ fun HikingEquipmentScreen(
             items(essentialItems) { item ->
                 ExpandableEquipmentCard(
                     item = item, surfaceColor = surfaceColor, textColor = textColor, dividerColor = dividerColor,
-                    onCheckedChange = { viewModel.toggleEquipmentCheck(item.id, it) }
+                    onCheckedChange = { adventureViewModel.toggleEquipmentCheck(item.id, it) }
                 )
             }
 
@@ -146,13 +182,15 @@ fun HikingEquipmentScreen(
                 items(optionalItems) { item ->
                     ExpandableEquipmentCard(
                         item = item, surfaceColor = surfaceColor, textColor = textColor, dividerColor = dividerColor,
-                        onCheckedChange = { viewModel.toggleEquipmentCheck(item.id, it) }
+                        onCheckedChange = { adventureViewModel.toggleEquipmentCheck(item.id, it) }
                     )
                 }
             }
         }
     }
 }
+
+// ... Sisanya biarkan sama seperti ExpandableEquipmentCard yang sudah kita buat sebelumnya ...
 
 @Composable
 fun ExpandableEquipmentCard(
@@ -187,14 +225,19 @@ fun ExpandableEquipmentCard(
                 Checkbox(
                     checked = item.isChecked,
                     onCheckedChange = { onCheckedChange(it) },
-                    colors = CheckboxDefaults.colors(checkedColor = EmeraldHighlight, uncheckedColor = Color.Gray)
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = EmeraldHighlight,
+                        uncheckedColor = Color.Gray
+                    )
                 )
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.name,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (item.isChecked) FontWeight.Normal else FontWeight.Bold),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = if (item.isChecked) FontWeight.Normal else FontWeight.Bold
+                        ),
                         color = textColor
                     )
                     if (item.isEssential) {
@@ -216,24 +259,51 @@ fun ExpandableEquipmentCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Top
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.Gray.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(imageVector = Icons.Default.Image, contentDescription = null, tint = Color.Gray)
+                    // --- Tampilan Gambar ---
+                    if (item.imageResId != null) {
+                        Image(
+                            painter = painterResource(id = item.imageResId),
+                            contentDescription = "Gambar ${item.name}",
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        // Placeholder jika tidak ada gambar
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.Gray.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(imageVector = Icons.Default.Image, contentDescription = null, tint = Color.Gray)
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    Text(
-                        text = "Deskripsi singkat mengenai ${item.name} akan tampil di sini. Pastikan membawa barang dengan kualitas yang memadai.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = textColor.copy(alpha = 0.8f),
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    // --- Tampilan Informasi (Deskripsi & Harga) ---
+                    Column {
+                        val descText = item.description.ifBlank { "Detail mengenai peralatan ini belum tersedia." }
+                        Text(
+                            text = descText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = textColor.copy(alpha = 0.8f)
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val priceText = item.priceRange.ifBlank { "-" }
+                        if (priceText != "-") {
+                            Text(
+                                text = "Kisaran: $priceText",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = EmeraldHighlight // Menggunakan EmeraldHighlight (Hijau) agar terlihat seperti nominal harga
+                            )
+                        }
+                    }
                 }
             }
         }

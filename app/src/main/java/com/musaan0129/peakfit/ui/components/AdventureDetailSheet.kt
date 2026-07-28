@@ -32,7 +32,6 @@ import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -123,7 +122,6 @@ fun AdventureDetailSheet(
                     .background(cardBgColor)
                     .border(cardBorder, RoundedCornerShape(24.dp))
             ) {
-                // seperti ini cara pemanggilan gambar yang sudah sesuai
                 if (imageResId != 0) {
                     Image(
                         painter = painterResource(id = imageResId),
@@ -149,7 +147,6 @@ fun AdventureDetailSheet(
                     )
                 }
 
-                // Label Tipe Pendakian (Senada dengan List Screen)
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -170,7 +167,6 @@ fun AdventureDetailSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // --- JUDUL DAN TANGGAL ---
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                 Text(
                     text = adventure.mountainName,
@@ -298,7 +294,7 @@ fun AdventureDetailSheet(
     if (showShareDialog) {
         ShareAdventureDialog(
             adventure = adventure,
-            onDismiss = { showShareDialog = false }
+            onDismiss = { }
         )
     }
 }

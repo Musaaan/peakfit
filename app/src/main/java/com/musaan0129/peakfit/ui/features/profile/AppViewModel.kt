@@ -30,65 +30,81 @@ class AppViewModel : ViewModel() {
     val bebanBawaan: StateFlow<Double> = _bebanBawaan.asStateFlow()
 
     // --- TAMBAHAN: STATE STATISTIK PENDAKIAN ---
-    // Inisialisasi dengan data default agar UI tidak error saat memuat pertama kali
     private val _userStats = MutableStateFlow<Map<String, Any>>(
         mapOf("totalDistance" to 0, "totalHikes" to 0, "tier" to "Pemula")
     )
     val userStats: StateFlow<Map<String, Any>> = _userStats.asStateFlow()
 
     init {
-        // Pantau status login secara realtime
         auth.addAuthStateListener { firebaseAuth ->
             _userFlow.value = firebaseAuth.currentUser
             if (firebaseAuth.currentUser != null) {
                 fetchUserProfile()
-                fetchUserStats() // Panggil ini jika Anda ingin mengambil data dari Firebase
+                fetchUserStats()
             }
         }
     }
 
     // --- TAMBAHAN: FUNGSI RESTORE DATA ---
     fun restoreMountainData() {
-        val db = FirebaseFirestore.getInstance() // Pastikan variabel db sudah diinisialisasi di ViewModel
+        val db = FirebaseFirestore.getInstance()
 
         // ==========================================
-        // 1. DATA GUNUNG PUNTANG
+        // 1. DATA GUNUNG SANGAR (BERDASARKAN GEOJSON)
         // ==========================================
         val puntangDetails = listOf(
             MountainDetail(
                 name = "Basecamp",
                 type = "basecamp",
                 description = "Lokasi perizinan (Simaksi), parkir kendaraan, dan warung logistik terakhir sebelum memulai pendakian. Pastikan tiket dan perbekalan lengkap di sini.",
+                distance = 0.0, // Jarak 0 karena ini titik awal
+                latitude = -7.0908476,
+                longitude = 107.6378929,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "Pos 1",
                 type = "pos",
                 description = "Area istirahat pertama. Kondisi jalur masih tanah landai. Terdapat sumber air kecil di sebelah kiri jalur.",
+                distance = 852.0, // Estimasi rute dari Basecamp ke Pos 1
+                latitude = -7.09721,
+                longitude = 107.6369413,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "Pos 2",
                 type = "pos",
                 description = "Tempat yang cukup luas untuk mendirikan 2-3 tenda darurat. Jalur mulai menanjak curam setelah melewati pos ini.",
+                distance = 485.0, // Estimasi rute dari Pos 1 ke Pos 2
+                latitude = -7.1008907,
+                longitude = 107.6375315,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "Pintu Rimba",
                 type = "pos",
                 description = "Batas antara perkebunan warga dan hutan lebat. Perhatikan cuaca sebelum masuk lebih dalam.",
+                distance = 118.0, // Estimasi rute dari Pos 2 ke Pintu Rimba
+                latitude = -7.1018455,
+                longitude = 107.6372754,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "Pos 3",
                 type = "pos",
                 description = "Pos terakhir sebelum puncak. Hati-hati dengan angin kencang. Tidak ada sumber air.",
+                distance = 184.0,
+                latitude = -7.103113,
+                longitude = 107.6381178,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "Puncak",
                 type = "puncak",
-                description = "Puncak Mega Gunung Puntang. Nikmati pemandangan Bandung Selatan dari ketinggian. Ruang sangat terbatas.",
+                description = "Puncak Gunung Sangar. Nikmati pemandangan dari ketinggian. Ruang sangat terbatas.",
+                distance = 436.0,
+                latitude = -7.1057115,
+                longitude = 107.636263,
                 coverImageUrl = ""
             )
         )
@@ -100,56 +116,77 @@ class AppViewModel : ViewModel() {
             description = "Kawasan wisata alam dan pegunungan bersejarah di Bandung Selatan.",
             elevation = 1690,
             assetFileName = "Sangar.mbtiles",
-            startLat = -7.114728,
-            startLon = 107.604212,
+            startLat = -7.0908476, // Diambil dari koordinat Basecamp
+            startLon = 107.6378929,
             coverImageUrl = "gunung_sangar",
             details = puntangDetails
         )
 
         // ==========================================
-        // 2. DATA SIMULASI FAKULTAS ILMU TERAPAN
+        // 2. DATA SIMULASI FAKULTAS ILMU TERAPAN (BERDASARKAN GEOJSON)
         // ==========================================
         val telkomDetails = listOf(
             MountainDetail(
                 name = "Kontrakan",
                 type = "basecamp",
                 description = "Titik awal simulasi navigasi. Pastikan koneksi GPS dan kesiapan perangkat aplikasi PeakFit sudah optimal.",
+                distance = 0.0,
+                latitude = -6.973371523979566,
+                longitude = 107.638839755356,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "Gapura Telkom",
                 type = "pos",
                 description = "Gerbang utama masuk area kampus.",
+                distance = 45.0,
+                latitude = -6.972837149110447,
+                longitude = 107.63605589287226,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "Gate 1",
                 type = "pos",
                 description = "Akses masuk pejalan kaki dan kendaraan.",
+                distance = 305.0,
+                latitude = -6.972132004427792,
+                longitude = 107.63354010032896,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "Portal Parkiran",
                 type = "pos",
                 description = "Area parkir sebelum menuju gedung fakultas.",
+                distance = 152.0,
+                latitude = -6.972554852335577,
+                longitude = 107.6323878369571,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "Pintu Masuk",
                 type = "pos",
                 description = "Pintu masuk utama gedung Fakultas Ilmu Terapan.",
+                distance = 48.0,
+                latitude = -6.972909423142255,
+                longitude = 107.63255153801884,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "PBB",
                 type = "pos",
                 description = "Titik koordinasi dan pos pantau gedung.",
+                distance = 285.0,
+                latitude = -6.972757329407315,
+                longitude = 107.63632906690174,
                 coverImageUrl = ""
             ),
             MountainDetail(
                 name = "Tempat Bimbingan",
                 type = "puncak",
                 description = "Titik akhir simulasi (Puncak). Ruang bimbingan untuk evaluasi aplikasi PPA EduSys dan PeakFit.",
+                distance = 28.0,
+                latitude = -6.973126519513158,
+                longitude = 107.63253013523877,
                 coverImageUrl = ""
             )
         )
@@ -161,26 +198,24 @@ class AppViewModel : ViewModel() {
             description = "Lokasi simulasi uji coba navigasi PeakFit di lingkungan kampus.",
             elevation = 700,
             assetFileName = "mt_telkom.mbtiles",
-            startLat = -6.9733715,
-            startLon = 107.638839,
+            startLat = -6.973371523979566, // Diambil dari koordinat Kontrakan
+            startLon = 107.638839755356,
             coverImageUrl = "fakultas_ilmu_terapan",
             details = telkomDetails
         )
 
+        // Tulis ulang data ke Firebase
         db.collection("mountains").document(mtPuntang.id).set(mtPuntang)
             .addOnSuccessListener { Log.d("FirebaseSeeder", "Data ${mtPuntang.name} beserta detailnya berhasil dipulihkan!") }
             .addOnFailureListener { e -> Log.e("FirebaseSeeder", "Gagal memulihkan Puntang: ${e.message}") }
 
-        // Simpan Simulasi Telkom
         db.collection("mountains").document(mtTelkom.id).set(mtTelkom)
             .addOnSuccessListener { Log.d("FirebaseSeeder", "Data ${mtTelkom.name} beserta detailnya berhasil dipulihkan!") }
             .addOnFailureListener { e -> Log.e("FirebaseSeeder", "Gagal memulihkan Telkom: ${e.message}") }
     }
 
-    // (Opsional) Fungsi untuk mengambil statistik asli dari Firebase
     private fun fetchUserStats() {
         val userId = auth.currentUser?.uid ?: return
-        // Ganti "user_stats" dengan nama collection/document yang sesuai di database Anda
         db.collection("users").document(userId).collection("stats").document("summary")
             .addSnapshotListener { snapshot, error ->
                 if (error == null && snapshot != null && snapshot.exists()) {
@@ -189,7 +224,6 @@ class AppViewModel : ViewModel() {
             }
     }
 
-    // --- FUNGSI AUTENTIKASI & INISIALISASI PENGGUNA ---
     fun ensureUserProfileExists(user: FirebaseUser) {
         val userRef = db.collection("users").document(user.uid)
         userRef.get().addOnSuccessListener { document ->
@@ -205,7 +239,6 @@ class AppViewModel : ViewModel() {
         }
     }
 
-    // --- FUNGSI PROFIL FISIK ---
     private fun fetchUserProfile() {
         val userId = auth.currentUser?.uid ?: return
         db.collection("users").document(userId)

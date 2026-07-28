@@ -268,17 +268,17 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-//            Button(
-//                onClick = { appViewModel.restoreMountainData() },
-//                modifier = Modifier
-//                    .fillMaxWidth()
-//                    .height(55.dp),
-//                shape = CircleShape,
-//                colors = ButtonDefaults.buttonColors(containerColor = cardBgColor),
-//                border = cardBorder
-//            ) {
-//                Text("Restore Data Gunung", color = textColorPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-//            }
+            Button(
+                onClick = { appViewModel.restoreMountainData() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(55.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = cardBgColor),
+                border = cardBorder
+            ) {
+                Text("Restore Data Gunung", color = textColorPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
 
             Spacer(modifier = Modifier.height(32.dp))
         }

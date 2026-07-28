@@ -8,10 +8,15 @@ data class MountainDetail(
     var name: String = "",
     var type: String = "",
     var description: String = "",
+    var distance: Double = 0.0,
+
+    var latitude: Double = 0.0,
+    var longitude: Double = 0.0,
 
     @get:PropertyName("cover_image_url")
     @set:PropertyName("cover_image_url")
     var coverImageUrl: String = ""
+
 )
 
 @IgnoreExtraProperties
