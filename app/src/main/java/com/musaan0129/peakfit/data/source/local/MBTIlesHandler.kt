@@ -10,22 +10,26 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 
-suspend fun prepareMapFile(context: Context, assetName: String): String? = withContext(Dispatchers.IO) {
+suspend fun prepareMapFile(context: Context, assetName: String): String? = withContext(
+    Dispatchers.IO) {
 
-    Log.d("MBTiles", "Mencoba mencari file dengan nama: '$assetName'") // Cek apakah kosong?
-
-    val assets = context.assets.list("")
-    Log.d("MBTiles", "Daftar file di Assets: ${assets?.joinToString()}")
-
+    // 1. CEK STRING KOSONG TERLEBIH DAHULU!
+    // Ini mencegah Robolectric memanggil AssetManager jika input awal sudah invalid.
     if (assetName.isEmpty()) {
         Log.e("MBTiles", "ERROR FATAL: Nama file kosong! Cek data Firestore.")
         return@withContext null
     }
 
+    Log.d("MBTiles", "Mencoba mencari file dengan nama: '$assetName'")
+
+    // 2. GANTI "" MENJADI "."
+    // Robolectric crash jika membaca String kosong "" pada CppAssetManager.
+    val assets = context.assets.list(".")
+    Log.d("MBTiles", "Daftar file di Assets: ${assets?.joinToString()}")
+
     val destFile = File(context.filesDir, assetName)
 
     try {
-
         val assetFd = context.assets.openFd(assetName)
         val sourceSize = assetFd.length
         assetFd.close()
@@ -46,7 +50,7 @@ suspend fun prepareMapFile(context: Context, assetName: String): String? = withC
         Log.d("MBTiles", "Selesai menyalin ke: ${destFile.absolutePath}")
         return@withContext destFile.absolutePath
 
-    }catch (e: Exception) {
+    } catch (e: Exception) {
         Log.e("MBTiles", "Gagal menyalin map: ${e.toString()}")
         e.printStackTrace()
         return@withContext null

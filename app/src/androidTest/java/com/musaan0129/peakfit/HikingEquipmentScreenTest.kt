@@ -1,10 +1,10 @@
 package com.musaan0129.peakfit
 
+import android.util.Log
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.musaan0129.peakfit.ui.features.equipment.HikingEquipmentScreen
-import com.musaan0129.peakfit.ui.features.gohike.AdventureViewModel
 import org.junit.Rule
 import org.junit.Test
 
@@ -13,26 +13,31 @@ class HikingEquipmentScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val TAG = "PEAKFIT_TEST"
+
     @Test
     fun checklist_screen_loads_correctly() {
-        // 1. PERSIAPAN: Load Layar Equipment
-        composeTestRule.setContent {
-            val viewModel = AdventureViewModel() // ViewModel dummy
+        Log.i(TAG, "==================================================")
+        Log.i(TAG, "[TEST START] Menguji rendering HikingEquipmentScreen...")
+        Log.i(TAG, "[DATA TEST] Mountain Name: 'Gunung Demo', Planning Mode: false")
 
+        composeTestRule.setContent {
             HikingEquipmentScreen(
-                mountainName = "Gunung Demo", // <--- Kita tes nama ini
+                mountainName = "Gunung Demo",
+                adventureId = null,
+                isPlanningMode = false,
                 onNavigateBack = {},
-                onStartAdventure = {},
-                viewModel = viewModel
+                onSavePlan = {},
+                onStartHike = {}
             )
         }
 
-        // 2. CEK: Pastikan judul "Gunung Demo" muncul di layar
-        // Ini membuktikan layar berhasil menerima data nama gunung
+        Log.i(TAG, "[STEP 1] UI HikingEquipmentScreen berhasil di-setContent.")
+
         composeTestRule.onNodeWithText("Gunung Demo").assertIsDisplayed()
 
-        // CATATAN: Kita hapus pengecekan "Tenda" karena data checklist mungkin kosong
-        // saat di-test tanpa repository asli.
-        // Yang penting UI berhasil load tanpa crash.
+        Log.i(TAG, "[VERIFIED] Teks 'Gunung Demo' ditemukan dan ditampilkan di layar!")
+        Log.i(TAG, "[TEST SUCCESS] Layar HikingEquipmentScreen memuat data dengan benar!")
+        Log.i(TAG, "==================================================")
     }
 }
