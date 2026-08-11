@@ -38,7 +38,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var startTime: Long = 0
 
     // --- TAMBAHAN UNTUK KALORI & TELEMETRI ---
-    private var totalElevationGain: Double = 0.0
+    internal var totalElevationGain: Double = 0.0
     private var previousAltitudeForGain: Double? = null
 
     private val _currentSelectedMountain = MutableStateFlow<Mountain?>(null)
@@ -64,7 +64,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _currentAltitude = MutableStateFlow(0.0)
     val currentAltitude = _currentAltitude.asStateFlow()
 
-    private var activeRoutePoints: List<LatLng> = emptyList()
+    internal var activeRoutePoints: List<LatLng> = emptyList()
 
     private val _isOffRouteAlert = MutableStateFlow(false)
     val isOffRouteAlert = _isOffRouteAlert.asStateFlow()
@@ -191,7 +191,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // --- FUNGSI PERHITUNGAN KALORI ACSM ---
-    private fun calculateCaloriesBurned(
+    internal fun calculateCaloriesBurned(
         distanceMeters: Double,
         durationSeconds: Long,
         elevationGain: Double,
@@ -367,7 +367,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return index
     }
 
-    private fun calculateTotalDistance(path: List<LatLng>): Double {
+    fun calculateTotalDistance(path: List<LatLng>): Double {
         var total = 0.0
         for (i in 0 until path.size - 1) {
             val start = path[i]
@@ -444,5 +444,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             remainingDistance += nodeA.distanceTo(nodeB)
         }
         return remainingDistance
+    }
+
+    internal fun enableTrackingForTest() {
+        _isTracking.value = true
+        _userPath.value = emptyList()
+        totalElevationGain = 0.0
+        previousAltitudeForGain = null
     }
 }
