@@ -7,6 +7,7 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
 import com.musaan0129.peakfit.data.model.Mountain
 import com.musaan0129.peakfit.data.model.MountainDetail
+import com.musaan0129.peakfit.data.model.Route
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +46,7 @@ class AppViewModel : ViewModel() {
         }
     }
 
-    // --- TAMBAHAN: FUNGSI RESTORE DATA ---
+
     fun restoreMountainData() {
         val db = FirebaseFirestore.getInstance()
 
@@ -57,7 +58,7 @@ class AppViewModel : ViewModel() {
                 name = "Basecamp",
                 type = "basecamp",
                 description = "Lokasi perizinan (Simaksi), parkir kendaraan, dan warung logistik terakhir sebelum memulai pendakian. Pastikan tiket dan perbekalan lengkap di sini.",
-                distance = 0.0, // Jarak 0 karena ini titik awal
+                distance = 0.0,
                 latitude = -7.0908476,
                 longitude = 107.6378929,
                 coverImageUrl = ""
@@ -66,7 +67,7 @@ class AppViewModel : ViewModel() {
                 name = "Pos 1",
                 type = "pos",
                 description = "Area istirahat pertama. Kondisi jalur masih tanah landai. Terdapat sumber air kecil di sebelah kiri jalur.",
-                distance = 852.0, // Estimasi rute dari Basecamp ke Pos 1
+                distance = 852.0,
                 latitude = -7.09721,
                 longitude = 107.6369413,
                 coverImageUrl = ""
@@ -75,7 +76,7 @@ class AppViewModel : ViewModel() {
                 name = "Pos 2",
                 type = "pos",
                 description = "Tempat yang cukup luas untuk mendirikan 2-3 tenda darurat. Jalur mulai menanjak curam setelah melewati pos ini.",
-                distance = 485.0, // Estimasi rute dari Pos 1 ke Pos 2
+                distance = 485.0,
                 latitude = -7.1008907,
                 longitude = 107.6375315,
                 coverImageUrl = ""
@@ -84,7 +85,7 @@ class AppViewModel : ViewModel() {
                 name = "Pintu Rimba",
                 type = "pos",
                 description = "Batas antara perkebunan warga dan hutan lebat. Perhatikan cuaca sebelum masuk lebih dalam.",
-                distance = 118.0, // Estimasi rute dari Pos 2 ke Pintu Rimba
+                distance = 118.0,
                 latitude = -7.1018455,
                 longitude = 107.6372754,
                 coverImageUrl = ""
@@ -116,7 +117,7 @@ class AppViewModel : ViewModel() {
             description = "Kawasan wisata alam dan pegunungan bersejarah di Bandung Selatan.",
             elevation = 1690,
             assetFileName = "Sangar.mbtiles",
-            startLat = -7.0908476, // Diambil dari koordinat Basecamp
+            startLat = -7.0908476,
             startLon = 107.6378929,
             coverImageUrl = "gunung_sangar",
             details = puntangDetails
@@ -198,20 +199,169 @@ class AppViewModel : ViewModel() {
             description = "Lokasi simulasi uji coba navigasi PeakFit di lingkungan kampus.",
             elevation = 700,
             assetFileName = "mt_telkom.mbtiles",
-            startLat = -6.973371523979566, // Diambil dari koordinat Kontrakan
+            startLat = -6.973371523979566,
             startLon = 107.638839755356,
             coverImageUrl = "fakultas_ilmu_terapan",
             details = telkomDetails
         )
 
-        // Tulis ulang data ke Firebase
+        // ==========================================
+        // 3. DATA GUNUNG GUNTUR (GARUT - 2 RUTE)
+        // ==========================================
+
+        // --- RUTE 1: VIA CITIIS ---
+        val citiisDetails = listOf(
+            MountainDetail(
+                name = "Basecamp Citiis",
+                type = "basecamp",
+                description = "Pos pendaftaran SIMAKSI, tempat parkir kendaraan, warung logistik, dan titik awal pendakian jalur Citiis.",
+                distance = 0.0,
+                latitude = -7.1618,
+                longitude = 107.8488,
+                coverImageUrl = ""
+            ),
+            MountainDetail(
+                name = "Pos 1 (Curug Citiis)",
+                type = "pos",
+                description = "Area dekat sumber air Curug Citiis. Jalur mulai menanjak melewati kawasan berbatu.",
+                distance = 950.0,
+                latitude = -7.1580,
+                longitude = 107.8420,
+                coverImageUrl = ""
+            ),
+            MountainDetail(
+                name = "Pos 2 (Tambang Pasir)",
+                type = "pos",
+                description = "Area bekas penambangan pasir. Jalur terbuka tanpa peneduh pohon.",
+                distance = 700.0,
+                latitude = -7.1530,
+                longitude = 107.8380,
+                coverImageUrl = ""
+            ),
+            MountainDetail(
+                name = "Pos 3 (Landihan)",
+                type = "pos",
+                description = "Area camp favorit sebelum menanjak ke savana puncak. Lokasi mata air terakhir.",
+                distance = 650.0,
+                latitude = -7.1480,
+                longitude = 107.8340,
+                coverImageUrl = ""
+            ),
+            MountainDetail(
+                name = "Puncak 1 (Kabuyutan)",
+                type = "puncak",
+                description = "Puncak pertama Gunung Guntur setelah melewati tanjakan terjal berkerikil.",
+                distance = 800.0,
+                latitude = -7.1430,
+                longitude = 107.8300,
+                coverImageUrl = ""
+            )
+        )
+
+        val routeCitiis = Route(
+            id = "route_citiis",
+            name = "Via Citiis",
+            geojsonFileName = "guntur_citiis.geojson",
+            description = "Rute klasik paling populer dengan ketersediaan air melimpah di Curug Citiis dan area camp Pos 3 yang luas.",
+            details = citiisDetails
+        )
+
+        // --- RUTE 2: VIA CIKAHURIPAN ---
+        val cikahuripanDetails = listOf(
+            MountainDetail(
+                name = "Basecamp Cikahuripan",
+                type = "basecamp",
+                description = "Pos pendaftaran jalur Cikahuripan. Suasana pedesaan dengan fasilitas tempat parkir dan pemukiman warga.",
+                distance = 0.0,
+                latitude = -7.1720,
+                longitude = 107.8410,
+                coverImageUrl = ""
+            ),
+            MountainDetail(
+                name = "Pos 1 (Kebun Teh)",
+                type = "pos",
+                description = "Melewati perkebunan teh warga. Medan masih relatif landai dan asri.",
+                distance = 850.0,
+                latitude = -7.1660,
+                longitude = 107.8370,
+                coverImageUrl = ""
+            ),
+            MountainDetail(
+                name = "Pos 2 (Mata Air Cikahuripan)",
+                type = "pos",
+                description = "Pos di dekat aliran sumber mata air jernih. Tempat istirahat yang teduh di bawah pepohonan pinus.",
+                distance = 750.0,
+                latitude = -7.1590,
+                longitude = 107.8330,
+                coverImageUrl = ""
+            ),
+            MountainDetail(
+                name = "Pos 3 (Batas Hutan)",
+                type = "pos",
+                description = "Batas vegetasi pepohonan pinus sebelum memasuki area bukit savana tebuka.",
+                distance = 800.0,
+                latitude = -7.1520,
+                longitude = 107.8290,
+                coverImageUrl = ""
+            ),
+            MountainDetail(
+                name = "Puncak Utama Guntur",
+                type = "puncak",
+                description = "Puncak tertinggi Gunung Guntur dengan pemandangan kaldera terbuka dan panorama Kota Garut.",
+                distance = 900.0,
+                latitude = -7.1430,
+                longitude = 107.8300,
+                coverImageUrl = ""
+            )
+        )
+
+        val routeCikahuripan = Route(
+            id = "route_cikahuripan",
+            name = "Via Cikahuripan",
+            geojsonFileName = "guntur_cikahuripan.geojson",
+            description = "Rute alternatif yang relatif lebih teduh dengan suasana perkebunan teh dan hutan pinus.",
+            details = cikahuripanDetails
+        )
+
+        val mtGuntur = Mountain(
+            id = "mt_guntur",
+            name = "Gunung Guntur",
+            province = "Jawa Barat",
+            description = "Gunung berapi aktif di Kabupaten Garut dengan medan khas savana terbuka, lanskap kaldera, dan panorama indah.",
+            elevation = 2249,
+            assetFileName = "Guntur.mbtiles",
+            startLat = -7.1618, // Titik awal default Basecamp Citiis
+            startLon = 107.8488,
+            coverImageUrl = "gunung_guntur",
+            details = citiisDetails, // Default details
+            routes = listOf(routeCitiis, routeCikahuripan) // Menambahkan list rute
+        )
+
+        // ==========================================
+        // WRITE KE FIREBASE FIRESTORE
+        // ==========================================
+
+        // 1. Gunung Sangar
         db.collection("mountains").document(mtPuntang.id).set(mtPuntang)
-            .addOnSuccessListener { Log.d("FirebaseSeeder", "Data ${mtPuntang.name} beserta detailnya berhasil dipulihkan!") }
+            .addOnSuccessListener { Log.d("FirebaseSeeder", "Data ${mtPuntang.name} berhasil dipulihkan!") }
             .addOnFailureListener { e -> Log.e("FirebaseSeeder", "Gagal memulihkan Puntang: ${e.message}") }
 
+        // 2. Fakultas Ilmu Terapan
         db.collection("mountains").document(mtTelkom.id).set(mtTelkom)
-            .addOnSuccessListener { Log.d("FirebaseSeeder", "Data ${mtTelkom.name} beserta detailnya berhasil dipulihkan!") }
+            .addOnSuccessListener { Log.d("FirebaseSeeder", "Data ${mtTelkom.name} berhasil dipulihkan!") }
             .addOnFailureListener { e -> Log.e("FirebaseSeeder", "Gagal memulihkan Telkom: ${e.message}") }
+
+        // 3. Gunung Guntur (Termasuk dokumen utama & subcollection routes bila diperlukan)
+        db.collection("mountains").document(mtGuntur.id).set(mtGuntur)
+            .addOnSuccessListener {
+                Log.d("FirebaseSeeder", "Data ${mtGuntur.name} beserta rute berhasil dipulihkan!")
+
+                // Opsional: Simpan rute ke Subcollection `/mountains/mt_guntur/routes/` jika struktur Firestore Anda menggunakannya
+                val routesRef = db.collection("mountains").document(mtGuntur.id).collection("routes")
+                routesRef.document(routeCitiis.id).set(routeCitiis)
+                routesRef.document(routeCikahuripan.id).set(routeCikahuripan)
+            }
+            .addOnFailureListener { e -> Log.e("FirebaseSeeder", "Gagal memulihkan Guntur: ${e.message}") }
     }
 
     private fun fetchUserStats() {

@@ -359,6 +359,9 @@ class AdventureViewModel : ViewModel() {
         adventureId: String? = null,
         mountainId: String,
         mountainName: String,
+        routeId: String,
+        routeName: String,
+        geojsonFileName: String,
         plannedDateMillis: Long,
         onComplete: () -> Unit
     ) {
@@ -371,6 +374,9 @@ class AdventureViewModel : ViewModel() {
             "id" to newId,
             "mountainId" to mountainId,
             "mountainName" to mountainName,
+            "routeId" to routeId,
+            "routeName" to routeName,
+            "geojsonFileName" to geojsonFileName,
             "type" to adventureType,
             "timestamp" to plannedDateMillis,
             "elevationGain" to 0.0,

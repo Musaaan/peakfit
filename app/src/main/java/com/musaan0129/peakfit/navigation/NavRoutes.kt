@@ -9,7 +9,7 @@ sealed class NavRoutes(val route: String) {
     data object NewAdventure : NavRoutes("new_adventure")
     data object EditProfile : NavRoutes("edit_profile")
 
-
+    data object RouteSelection : NavRoutes("route_selection")
 
     data object TestAltitude : NavRoutes("test_altitude")
 

@@ -1,6 +1,7 @@
 package com.musaan0129.peakfit.ui.features.map
 
 import android.app.Application
+import android.content.Context
 import android.location.Location
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -126,20 +127,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun selectAndLoadMountain(mountain: Mountain) {
+    fun selectAndLoadMountain(mountain: Mountain, selectedGeoJsonFile: String? = null) {
         _currentSelectedMountain.value = mountain
 
         viewModelScope.launch {
             _mapUiState.value = MapUiState.Loading
-            val context = getApplication<Application>().applicationContext
+            val appContext = getApplication<Application>().applicationContext
             val assetName = mountain.assetFileName
-            val path = prepareMapFile(context, assetName)
+            val path = prepareMapFile(appContext, assetName)
+
+            val geoJsonFileName = if (!selectedGeoJsonFile.isNullOrEmpty()) {
+                if (selectedGeoJsonFile.endsWith(".geojson")) selectedGeoJsonFile else "$selectedGeoJsonFile.geojson"
+            } else {
+                "${mountain.name}.geojson"
+            }
 
             try {
-                val geoJsonString = context.assets.open("${mountain.name}.geojson").bufferedReader().use { it.readText() }
+                val geoJsonString = appContext.assets.open(geoJsonFileName).bufferedReader().use { it.readText() }
                 activeRoutePoints = extractRouteFromGeoJson(geoJsonString)
+                Log.d("MainViewModel", "Berhasil memuat GeoJSON rute: $geoJsonFileName")
             } catch (e: Exception) {
-                Log.e("MainViewModel", "File GeoJSON tidak ditemukan: ${e.message}")
+                Log.e("MainViewModel", "File GeoJSON ($geoJsonFileName) tidak ditemukan: ${e.message}")
             }
 
             if (path != null) {

@@ -12,6 +12,11 @@ data class Adventure(
     var id: String = "",
     var mountainId: String = "",
     var mountainName: String = "",
+    var routeId: String = "",
+    var routeName: String = "",
+    @get:PropertyName("geojson_file_name")
+    @set:PropertyName("geojson_file_name")
+    var geojsonFileName: String = "",
     var timestamp: Long = 0L,
     var distanceMeters: Float = 0f,
     var durationSeconds: Long = 0L,

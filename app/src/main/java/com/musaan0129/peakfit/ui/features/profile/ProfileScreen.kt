@@ -250,17 +250,15 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(40.dp))
 
-            // --- TOMBOL KELUAR & RESTORE ---
             Button(
                 onClick = {
                     AuthUI.getInstance().signOut(context).addOnCompleteListener {
-                        // Handle sign out completion
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(55.dp),
-                shape = CircleShape, // Gunakan rounded penuh mengikuti GoHikeScreen
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
             ) {
                 Text("Keluar Akun", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)

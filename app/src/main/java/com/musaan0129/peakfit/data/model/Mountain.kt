@@ -38,5 +38,6 @@ data class Mountain(
     @set:PropertyName("cover_image_url")
     var coverImageUrl: String = "",
 
-    var details: List<MountainDetail> = emptyList()
+    var details: List<MountainDetail> = emptyList(),
+    var routes: List<Route> = emptyList()
 )
